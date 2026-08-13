@@ -10,7 +10,17 @@
 <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><div style="padding:40px 20px;font-family:sans-serif;color:#8A8478;text-align:center;">Loading The Bench…</div></div>
+<script>
+  window.addEventListener('error', function (e) {
+    var el = document.getElementById('root');
+    if (el && !el.dataset.rendered) {
+      el.innerHTML = '<pre style="padding:20px;color:#a5301f;white-space:pre-wrap;font-family:monospace;font-size:13px;">Something failed to load:\n\n'
+        + (e.message || (e.error && e.error.message) || 'Unknown error')
+        + '\n\nIf this mentions React, ReactDOM, or Babel, the CDN script did not load — check your internet connection and reload. If it mentions something else, screenshot this and send it back.</pre>';
+    }
+  });
+</script>
 <script type="text/babel" data-presets="react">
 
 const { useState, useEffect, useMemo } = React;
@@ -1491,8 +1501,16 @@ function HistoryScreen({ history, missedPool, onBack }) {
 }
 
 
-const rootEl = document.getElementById("root");
-ReactDOM.createRoot(rootEl).render(<App />);
+try {
+  const rootEl = document.getElementById("root");
+  ReactDOM.createRoot(rootEl).render(<App />);
+  rootEl.dataset.rendered = "1";
+} catch (e) {
+  document.getElementById("root").innerHTML =
+    '<pre style="padding:20px;color:#a5301f;white-space:pre-wrap;font-family:monospace;font-size:13px;">App failed to start:\n\n' +
+    (e && e.stack ? e.stack : String(e)) +
+    '\n\nScreenshot this and send it back.</pre>';
+}
 
 </script>
 </body>
