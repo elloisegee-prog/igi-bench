@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Bench — Coloured Gemstone ID Trainer (IGI)</title>
+<style>html,body{margin:0;background:#F7F5F0;}</style>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+
+const { useState, useEffect, useMemo } = React;
+
+/* Standalone icon set (simple original glyphs, lucide-style stroke icons) */
+function IconBase({ size = 18, strokeWidth = 2, color = "currentColor", className, style, children }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      className={className} style={style}>{children}</svg>
+  );
+}
+function Microscope(p){return <IconBase {...p}><circle cx="12" cy="5" r="2"/><line x1="12" y1="7" x2="9" y2="14"/><line x1="9" y1="14" x2="15" y2="14"/><ellipse cx="12" cy="19" rx="7" ry="2"/><line x1="9" y1="14" x2="7" y2="19"/><line x1="15" y1="14" x2="17" y2="19"/></IconBase>;}
+function Gem(p){return <IconBase {...p}><polygon points="12,2 22,9 12,22 2,9"/><line x1="2" y1="9" x2="22" y2="9"/><line x1="8" y1="2" x2="12" y2="9"/><line x1="16" y1="2" x2="12" y2="9"/></IconBase>;}
+function ClipboardList(p){return <IconBase {...p}><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="13" y2="18"/></IconBase>;}
+function HistoryIcon(p){return <IconBase {...p}><circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 16,14"/></IconBase>;}
+function ChevronRight(p){return <IconBase {...p}><polyline points="9,6 15,12 9,18"/></IconBase>;}
+function Check(p){return <IconBase {...p}><polyline points="5,13 10,18 19,7"/></IconBase>;}
+function X(p){return <IconBase {...p}><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></IconBase>;}
+function RotateCcw(p){return <IconBase {...p}><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3,3 3,7 7,7"/></IconBase>;}
+function Award(p){return <IconBase {...p}><circle cx="12" cy="8" r="6"/><polyline points="9,13 7,22 12,19 17,22 15,13"/></IconBase>;}
+function BookOpen(p){return <IconBase {...p}><path d="M2 5c3 0 6 1 8 3v13c-2-2-5-3-8-3V5Z"/><path d="M22 5c-3 0-6 1-8 3v13c2-2 5-3 8-3V5Z"/></IconBase>;}
+function ArrowLeft(p){return <IconBase {...p}><line x1="19" y1="12" x2="5" y2="12"/><polyline points="11,5 5,12 11,19"/></IconBase>;}
+function Target(p){return <IconBase {...p}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill={p.color || "currentColor"}/></IconBase>;}
+function Flame(p){return <IconBase {...p}><path d="M12 2c2 4 6 6 6 11a6 6 0 1 1-12 0c0-2 1-3 2-4 0 2 1 3 2 3 1 0 1-1 0-3-1-2-1-4 2-7Z"/></IconBase>;}
+function Loader2(p){return <IconBase {...p}><path d="M21 12a9 9 0 1 1-6.2-8.6"/></IconBase>;}
+
+/* Local storage backed shim standing in for the Claude artifact storage API */
+window.storage = {
+  async get(key) {
+    const v = localStorage.getItem(key);
+    if (v === null) throw new Error("not found: " + key);
+    return { key, value: v };
+  },
+  async set(key, value) {
+    localStorage.setItem(key, value);
+    return { key, value };
+  },
+};
+
+
+/* ============================================================
+   DATA — reference properties for IGI-syllabus coloured stones
+   Cross-checked against Elloise's IGI course slides (Quartz,
+   Beryl, Opal, Natural Glass) and course notebook.
+   ============================================================ */
+
+const STONES = [
+  { id:"ruby", species:"Corundum", variety:"Ruby",
+    varietyOptions:["Ruby","Sapphire"],
+    system:"uniaxial", riLowRange:[1.760,1.764], birefRange:[0.008,0.010], sgRange:[3.97,4.02],
+    hardness:"9", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Red, weak–strong (LWUV)",
+    hasSynthetic:true, visualKey:"silk-zoning",
+    syntheticMethods:[
+      { method:"Flame Fusion (Verneuil)", inclusions:["gasBubbles"], other:"Curved colour banding / curved striae; round gas bubbles.", visualKey:"curved-striae",
+        tell:"Curved growth banding is the single biggest tell — natural corundum only ever shows straight, angular zoning." },
+      { method:"Flux", inclusions:["fluxInclusion","crystals"], other:"Flux veils resembling fingerprints; occasional metallic (opaque) platinum platelets.", visualKey:"flux-veil",
+        tell:"Platinum platelet crystals are diagnostic — natural ruby never contains metallic platinum." }
+    ],
+    inclusionsNatural:["needles","fingerprintFTR","colorZoning","fractures"],
+    otherNatural:"Rutile silk (needles at 60°/120°), healed fissure 'fingerprints', straight angular colour zoning.",
+    diagnosticNatural:"Rutile silk in a hexagonal 60°/120° pattern plus straight (never curved) growth zoning.",
+    confusables:["redSpinel","almandine","rubellite"] },
+
+  { id:"sapphire", species:"Corundum", variety:"Sapphire",
+    varietyOptions:["Ruby","Sapphire"],
+    system:"uniaxial", riLowRange:[1.760,1.764], birefRange:[0.008,0.010], sgRange:[3.98,4.02],
+    hardness:"9", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Inert to weak (LWUV)",
+    hasSynthetic:true, visualKey:"silk-zoning",
+    syntheticMethods:[
+      { method:"Flame Fusion (Verneuil)", inclusions:["gasBubbles"], other:"Curved colour banding; round gas bubbles, sometimes in clouds.", visualKey:"curved-striae",
+        tell:"Curved striae — natural sapphire growth zoning is always straight-sided." },
+      { method:"Flux", inclusions:["fluxInclusion","crystals"], other:"Flux veils, wispy fingerprint-like veils, metallic flux residue.", visualKey:"flux-veil",
+        tell:"Wispy flux veils with a metallic sheen, no silk present." }
+    ],
+    inclusionsNatural:["needles","colorZoning","fingerprintFTR"],
+    otherNatural:"Rutile silk, straight angular colour zoning parallel to crystal faces, healed fingerprints.",
+    diagnosticNatural:"Straight, angular growth/colour zoning — the natural corundum signature.",
+    confusables:["tanzanite","iolite","blueSpinel","blueTourmaline"] },
+
+  { id:"emerald", species:"Beryl", variety:"Emerald",
+    varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
+    system:"uniaxial", riLowRange:[1.577,1.580], birefRange:[0.005,0.009], sgRange:[2.70,2.78],
+    hardness:"7.5–8", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Weak–Moderate — Dichroic", fluorescence:"Inert (Cr-rich stones may show weak red)",
+    hasSynthetic:true, visualKey:"jardin-threephase",
+    syntheticMethods:[
+      { method:"Flux", inclusions:["fluxInclusion","nailHead","crystals"], other:"Wispy veil flux inclusions, nailhead spicules, occasional platinum flakes.", visualKey:"flux-veil",
+        tell:"Nailhead spicules + wispy flux veils are the classic Chatham/Gilson flux-emerald signature." },
+      { method:"Hydrothermal", inclusions:["chevronEffect","crystals"], other:"Chevron / V-shaped or zigzag growth banding, phenakite crystals.", visualKey:"chevron",
+        tell:"Chevron (W/V/zigzag) growth banding is diagnostic of hydrothermal synthetic emerald — natural material never shows it." }
+    ],
+    inclusionsNatural:["crystals","fingerprintFTR","threePhase","fractures","growthZoning"],
+    otherNatural:"Jardin (dense fracture network), three-phase inclusions (liquid+gas+crystal), mica flakes.",
+    diagnosticNatural:"Three-phase inclusions within a dense 'jardin' of fractures — classic natural emerald.",
+    confusables:["greenTourmaline","peridot","demantoid"] },
+
+  { id:"aquamarine", species:"Beryl", variety:"Aquamarine",
+    varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
+    system:"uniaxial", riLowRange:[1.577,1.581], birefRange:[0.005,0.006], sgRange:[2.70,2.72],
+    hardness:"7.5–8", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"growth-tubes",
+    inclusionsNatural:["needles","fluidFilledFTR"],
+    otherNatural:"Long parallel growth tubes/needles, 'rain'-like fine fluid inclusions.",
+    diagnosticNatural:"Parallel hollow growth tubes running the length of the crystal.",
+    confusables:["blueZircon","iolite","blueTopaz"] },
+
+  { id:"heliodor", species:"Beryl", variety:"Heliodor (Golden Beryl)",
+    varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
+    system:"uniaxial", riLowRange:[1.577,1.580], birefRange:[0.005,0.009], sgRange:[2.71,2.73],
+    hardness:"7.5–8", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"growth-tubes",
+    inclusionsNatural:["crystals","needles","fractures"],
+    otherNatural:"Rutile needle clusters, occasional included crystals, minor fractures.",
+    diagnosticNatural:"Beryl-typical parallel needles combined with an SG that sits right at 2.71.",
+    confusables:["citrine","yellowSapphire","imperialTopaz","yellowZircon"] },
+
+  { id:"morganite", species:"Beryl", variety:"Morganite",
+    varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
+    system:"uniaxial", riLowRange:[1.577,1.583], birefRange:[0.005,0.009], sgRange:[2.71,2.90],
+    hardness:"7.5–8", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert to weak violet",
+    hasSynthetic:false, visualKey:"growth-tubes",
+    inclusionsNatural:["needles","fluidFilledFTR"],
+    otherNatural:"Fine parallel growth tubes, liquid inclusions, occasional colour zoning.",
+    diagnosticNatural:"Parallel growth tubes typical of the beryl family.",
+    confusables:["kunzite","pinkSapphire","pinkTourmaline"] },
+
+  { id:"rubellite", species:"Tourmaline", variety:"Rubellite (Pink/Red Tourmaline)",
+    varietyOptions:["Rubellite (Pink/Red)","Verdelite (Green)","Indicolite (Blue)","Paraiba"],
+    system:"uniaxial", riLowRange:[1.624,1.630], birefRange:[0.018,0.022], sgRange:[3.01,3.10],
+    hardness:"7–7.5", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"trichites",
+    inclusionsNatural:["needles","fractures"],
+    otherNatural:"Fine thread-like liquid inclusions (trichites), occasional gas bubbles, internal fractures.",
+    diagnosticNatural:"High birefringence (~0.02) causing visible facet-edge doubling, plus thread-like trichites.",
+    confusables:["ruby","almandine","redSpinel"] },
+
+  { id:"greenTourmaline", species:"Tourmaline", variety:"Verdelite (Green Tourmaline)",
+    varietyOptions:["Rubellite (Pink/Red)","Verdelite (Green)","Indicolite (Blue)","Paraiba"],
+    system:"uniaxial", riLowRange:[1.624,1.630], birefRange:[0.018,0.022], sgRange:[3.01,3.10],
+    hardness:"7–7.5", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"trichites",
+    inclusionsNatural:["needles","fractures"],
+    otherNatural:"Thread-like trichites, internal fractures, occasional two-phase inclusions.",
+    diagnosticNatural:"Strong dichroism (noticeably darker along the length) with high birefringence doubling.",
+    confusables:["emerald","peridot","demantoid"] },
+
+  { id:"peridot", species:"Olivine", variety:"Peridot",
+    varietyOptions:["Peridot"],
+    system:"biaxial", riLowRange:[1.654,1.660], birefRange:[0.033,0.038], sgRange:[3.32,3.40],
+    hardness:"6.5–7", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"lily-pad",
+    inclusionsNatural:["crystals","growthZoning"],
+    otherNatural:"'Lily pad' inclusions — dark chromite crystals ringed by stress-fracture halos.",
+    diagnosticNatural:"Lily-pad inclusions plus strong facet-edge doubling from the high birefringence.",
+    confusables:["emerald","demantoid","greenTourmaline"] },
+
+  { id:"imperialTopaz", species:"Topaz", variety:"Imperial Topaz",
+    varietyOptions:["Imperial Topaz","Blue Topaz","White (Colourless) Topaz"],
+    system:"biaxial", riLowRange:[1.629,1.635], birefRange:[0.008,0.010], sgRange:[3.49,3.57],
+    hardness:"8", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Moderate — Dichroic", fluorescence:"Inert to weak yellow",
+    hasSynthetic:false, visualKey:"cleavage-feather",
+    inclusionsNatural:["fluidFilledFTR","fractures"],
+    otherNatural:"Elongated liquid-filled cavities parallel to length; flat cleavage-related fractures.",
+    diagnosticNatural:"Perfect basal cleavage visible as flat internal fractures — very unusual among coloured stones.",
+    confusables:["citrine","heliodor","yellowSapphire"] },
+
+  { id:"citrine", species:"Quartz", variety:"Citrine",
+    varietyOptions:["Citrine","Amethyst","Rose Quartz","Smoky Quartz"],
+    system:"uniaxial", riLowRange:[1.544,1.548], birefRange:[0.008,0.009], sgRange:[2.65,2.66],
+    hardness:"7", srDrAgg:"DR (chalcedony/agate varieties read AGG)",
+    luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
+    hasSynthetic:true, visualKey:"tiger-stripe",
+    syntheticMethods:[
+      { method:"Hydrothermal", inclusions:["growthZoning"], other:"Breadcrumb-like inclusions tracing the seed plate; overly saturated, even colour.", visualKey:"breadcrumb",
+        tell:"Breadcrumb inclusions along a flat seed-plate line — natural quartz lacks a seed plate entirely." }
+    ],
+    inclusionsNatural:["needles","fingerprintFTR"],
+    otherNatural:"Rutile needles, healed fingerprints, Brazil-law twinning.",
+    diagnosticNatural:"Key separation per IGI: RI and SG confirm species; crystalline quartz shows a bull's-eye interference figure under the polariscope.",
+    confusables:["heliodor","imperialTopaz","yellowSapphire"] },
+
+  { id:"amethyst", species:"Quartz", variety:"Amethyst",
+    varietyOptions:["Citrine","Amethyst","Rose Quartz","Smoky Quartz"],
+    system:"uniaxial", riLowRange:[1.544,1.548], birefRange:[0.008,0.009], sgRange:[2.65,2.66],
+    hardness:"7", srDrAgg:"DR (chalcedony/agate varieties read AGG)",
+    luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
+    hasSynthetic:true, visualKey:"tiger-stripe",
+    syntheticMethods:[
+      { method:"Hydrothermal", inclusions:["growthZoning"], other:"Breadcrumb seed-plate inclusions; colour banding lacks natural 'tiger-stripe' zoning.", visualKey:"breadcrumb",
+        tell:"Missing the natural tiger-stripe colour banding, plus visible seed-plate breadcrumbing." }
+    ],
+    inclusionsNatural:["colorZoning","needles"],
+    otherNatural:"Purple/colourless 'tiger-stripe' colour banding, rutile needles ('Venus hair').",
+    diagnosticNatural:"Tiger-stripe colour zoning; shows a bull's-eye interference figure under the polariscope like all crystalline quartz.",
+    confusables:["iolite","tanzanite"] },
+
+  { id:"almandine", species:"Garnet", variety:"Almandine",
+    varietyOptions:["Almandine","Pyrope","Spessartine","Demantoid (Andradite)","Grossular"],
+    system:"isotropic", riRange:[1.780,1.810], sgRange:[3.95,4.20],
+    hardness:"7–7.5", srDrAgg:"SR",
+    luster:"Vitreous", pleochroism:"Absent (isotropic)", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"tension-halo",
+    inclusionsNatural:["crystals","tensionHalos","needles"],
+    otherNatural:"Rounded crystals (often zircon) each ringed by a tension 'halo' fracture; occasional rutile needles.",
+    diagnosticNatural:"Rounded crystal inclusions surrounded by discoid tension halos. RI is the key separator from similar-looking ruby.",
+    confusables:["ruby","redSpinel","rubellite"] },
+
+  { id:"demantoid", species:"Garnet", variety:"Demantoid (Andradite)",
+    varietyOptions:["Almandine","Pyrope","Spessartine","Demantoid (Andradite)","Grossular"],
+    system:"isotropic", riRange:[1.875,1.895], sgRange:[3.80,3.85],
+    hardness:"6.5–7", srDrAgg:"SR",
+    luster:"Vitreous to sub-adamantine", pleochroism:"Absent (isotropic)", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"horsetail",
+    inclusionsNatural:["needles","crystals"],
+    otherNatural:"'Horsetail' inclusions — radiating golden byssolite fibres from a central chromite crystal.",
+    diagnosticNatural:"Horsetail inclusions are unique to demantoid and considered a value-adding feature.",
+    confusables:["emerald","peridot","greenTourmaline"] },
+
+  { id:"redSpinel", species:"Spinel", variety:"Red Spinel",
+    varietyOptions:["Red Spinel","Blue Spinel","Pink/Mauve Spinel"],
+    system:"isotropic", riRange:[1.712,1.717], sgRange:[3.58,3.61],
+    hardness:"8", srDrAgg:"SR",
+    luster:"Vitreous", pleochroism:"Absent (isotropic)", fluorescence:"Red, weak–moderate (LWUV)",
+    hasSynthetic:true, visualKey:"octahedral-comet",
+    syntheticMethods:[
+      { method:"Flame Fusion (Verneuil)", inclusions:["gasBubbles"], other:"Curved striae, round gas bubbles; anomalous cross-hatched 'tabby' extinction in the polariscope.", visualKey:"tabby-extinction",
+        tell:"Tabby (cross-hatched) anomalous extinction is the giveaway — true isotropic material shouldn't show structured extinction at all." }
+    ],
+    inclusionsNatural:["crystals","fractures"],
+    otherNatural:"Octahedral included crystals, sometimes trailed by comet-tail stress fractures.",
+    diagnosticNatural:"Octahedral crystal habit inclusions with comet-tail fractures.",
+    confusables:["ruby","almandine","rubellite"] },
+
+  { id:"blueSpinel", species:"Spinel", variety:"Blue Spinel",
+    varietyOptions:["Red Spinel","Blue Spinel","Pink/Mauve Spinel"],
+    system:"isotropic", riRange:[1.712,1.717], sgRange:[3.58,3.61],
+    hardness:"8", srDrAgg:"SR",
+    luster:"Vitreous", pleochroism:"Absent (isotropic)", fluorescence:"Inert to weak red",
+    hasSynthetic:true, visualKey:"octahedral-comet",
+    syntheticMethods:[
+      { method:"Flame Fusion (Verneuil)", inclusions:["gasBubbles"], other:"Curved striae, round gas bubbles, anomalous tabby extinction.", visualKey:"tabby-extinction",
+        tell:"Anomalous tabby extinction in the polariscope despite being an isotropic species." }
+    ],
+    inclusionsNatural:["crystals","fractures"],
+    otherNatural:"Octahedral crystals, comet-tail fractures, occasional colour zoning.",
+    diagnosticNatural:"Octahedral inclusions typical of the cubic spinel structure.",
+    confusables:["sapphire","tanzanite","iolite"] },
+
+  { id:"zircon", species:"Zircon", variety:"Blue Zircon",
+    varietyOptions:["Blue Zircon","Golden/Yellow Zircon","Colourless (White) Zircon"],
+    system:"uniaxial", riLowRange:[1.925,1.940], birefRange:[0.036,0.059], sgRange:[3.90,4.73],
+    hardness:"6–7.5", srDrAgg:"DR",
+    luster:"Vitreous to sub-adamantine", pleochroism:"Weak–Moderate — Dichroic", fluorescence:"Variable, often inert",
+    hasSynthetic:false, visualKey:"facet-doubling",
+    inclusionsNatural:["colorZoning"],
+    otherNatural:"Strong doubling of back-facet junctions (very high birefringence); swirled 'paisley' strain pattern.",
+    diagnosticNatural:"Obvious doubling of back-facet edges visible with a loupe — the highest birefringence in the syllabus.",
+    confusables:["sapphire","tanzanite","aquamarine"] },
+
+  { id:"tanzanite", species:"Zoisite", variety:"Tanzanite",
+    varietyOptions:["Tanzanite"],
+    system:"biaxial", riLowRange:[1.691,1.694], birefRange:[0.008,0.013], sgRange:[3.30,3.38],
+    hardness:"6–7", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Trichroic (blue / violet / burgundy)", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"platy-flecks",
+    inclusionsNatural:["growthZoning","needles"],
+    otherNatural:"Parallel growth tubes/fibres, occasional graphite platelets.",
+    diagnosticNatural:"Strong trichroism (blue/violet/burgundy-red) is the key separator from sapphire and iolite — a Group 3 stone.",
+    confusables:["sapphire","iolite","blueSpinel"] },
+
+  { id:"iolite", species:"Cordierite", variety:"Iolite",
+    varietyOptions:["Iolite"],
+    system:"biaxial", riLowRange:[1.542,1.546], birefRange:[0.008,0.012], sgRange:[2.57,2.66],
+    hardness:"7–7.5", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Trichroic (blue / pale yellow / colourless)", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"platy-flecks",
+    inclusionsNatural:["crystals"],
+    otherNatural:"Platy hematite/goethite inclusions ('bloodshot iolite').",
+    diagnosticNatural:"'Bloodshot' platy hematite inclusions combined with strong blue/colourless trichroism.",
+    confusables:["tanzanite","sapphire","aquamarine"] },
+
+  { id:"alexandrite", species:"Chrysoberyl", variety:"Alexandrite",
+    varietyOptions:["Alexandrite","Chrysoberyl Cat's Eye","Yellow-Green Chrysoberyl"],
+    system:"biaxial", riLowRange:[1.746,1.749], birefRange:[0.008,0.010], sgRange:[3.68,3.78],
+    hardness:"8.5", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Trichroic + colour change", fluorescence:"Inert to weak red",
+    hasSynthetic:true, visualKey:"silk-zoning",
+    syntheticMethods:[
+      { method:"Flux / Czochralski (pulled)", inclusions:["fluxInclusion","crystals"], other:"Flux veils and platinum flakes (flux); or fine gas-bubble curtains (Czochralski).", visualKey:"flux-veil",
+        tell:"Flux veils/platinum flakes, or curved striae for pulled material — natural alexandrite has neither." }
+    ],
+    inclusionsNatural:["needles","fingerprintFTR"],
+    otherNatural:"Fine parallel rutile needles (source of chatoyancy in cat's-eye material), healed fingerprints.",
+    diagnosticNatural:"Strong trichroism plus a genuine daylight-to-incandescent colour change.",
+    confusables:["tanzanite","purpleSapphire"] },
+
+  { id:"kunzite", species:"Spodumene", variety:"Kunzite",
+    varietyOptions:["Kunzite (Pink)","Hiddenite (Green)"],
+    system:"biaxial", riLowRange:[1.660,1.666], birefRange:[0.014,0.016], sgRange:[3.15,3.22],
+    hardness:"6.5–7", srDrAgg:"DR",
+    luster:"Vitreous", pleochroism:"Strong — Dichroic (pink/colourless)", fluorescence:"Weak pink–orange (LWUV)",
+    hasSynthetic:false, visualKey:"cleavage-feather",
+    inclusionsNatural:["fractures","fluidFilledFTR"],
+    otherNatural:"Prominent cleavage cracks/parting planes (spodumene has perfect cleavage), liquid feathers.",
+    diagnosticNatural:"Obvious cleavage-plane fractures — spodumene is notably fragile.",
+    confusables:["morganite","pinkTourmaline","pinkSapphire"] },
+
+  { id:"moonstone", species:"Feldspar (Orthoclase)", variety:"Moonstone",
+    varietyOptions:["Moonstone"],
+    system:"biaxial", riLowRange:[1.518,1.522], birefRange:[0.005,0.008], sgRange:[2.56,2.61],
+    hardness:"6–6.5", srDrAgg:"DR",
+    luster:"Vitreous, sub-adamantine sheen", pleochroism:"Absent to weak", fluorescence:"Inert",
+    phenomenon:"Adularescence",
+    hasSynthetic:false, visualKey:"adularescence",
+    inclusionsNatural:["fractures"],
+    otherNatural:"Centipede-like stress fractures; thin exsolution lamellae producing the blue sheen.",
+    diagnosticNatural:"Adularescence caused by fine albite/orthoclase exsolution lamellae.",
+    confusables:["chalcedony","quartz"] },
+
+  { id:"opal", species:"Opal (amorphous silica)", variety:"White Opal",
+    varietyOptions:["White Opal","Colourless Opal","Black Opal","Fire Opal","Jelly Opal","Pink Opal"],
+    system:"isotropic", riRange:[1.400,1.470], sgRange:[1.98,2.23],
+    hardness:"5.5–6.5", srDrAgg:"SR",
+    luster:"Vitreous to resinous", pleochroism:"Absent (amorphous)", fluorescence:"Variable, often greenish (LWUV)",
+    phenomenon:"Opalescence (play-of-colour, POC)",
+    hasSynthetic:true, visualKey:"poc-irregular",
+    syntheticMethods:[
+      { method:"Gilson (synthetic — precipitation/settling/pressing)", inclusions:["growthZoning"], other:"Regular 'chicken-wire' / lizard-skin columnar structure; unnaturally uniform patch size.", visualKey:"chicken-wire",
+        tell:"Made by precipitating identical-sized silica spheres, settling them over a year, then hydrostatically pressing — the result is a too-regular chicken-wire column structure, unlike natural opal's random patches." }
+    ],
+    inclusionsNatural:["fractures"],
+    otherNatural:"Columnar structure, potch (common opal) patches, irregular play-of-colour patches, crazing.",
+    diagnosticNatural:"IGI varieties by body colour/POC: White (white body + POC), Colourless (no POC), Black (black body + POC), Fire (orangish-red, milky-to-transparent), Jelly (bluish-grey, little POC), Pink (translucent–opaque, ceramic-like lustre). Natural POC patches are irregular, unlike Gilson's regular pattern.",
+    confusables:[] },
+
+  { id:"glass", species:"Natural Glass", variety:"Obsidian",
+    varietyOptions:["Obsidian","Moldavite"],
+    system:"isotropic", riRange:[1.480,1.510], sgRange:[2.30,2.50],
+    hardness:"5–5.5", srDrAgg:"SR",
+    luster:"Vitreous", pleochroism:"Absent (amorphous)", fluorescence:"Inert",
+    hasSynthetic:false, visualKey:"swirl-bubbles",
+    inclusionsNatural:["gasBubbles"],
+    otherNatural:"Swirl marks (flow lines) and large, often irregular gas bubbles.",
+    diagnosticNatural:"Swirl marks plus large gas bubbles — reads as Group 1 (SR) like man-made glass, but the flow-line + large-bubble combination confirms it's natural. Obsidian is black/grey/brown/green; moldavite is green to brown-green. RI ≈1.50, SG ≈2.40.",
+    confusables:["opal"] },
+
+  { id:"jadeite", species:"Jadeite", variety:"Jadeite Jade",
+    varietyOptions:["Jadeite Jade"],
+    system:"aggregate", riRange:[1.652,1.667], sgRange:[3.30,3.38],
+    hardness:"6.5–7", srDrAgg:"AGG",
+    luster:"Vitreous to greasy", pleochroism:"Absent (polycrystalline aggregate)", fluorescence:"Inert (dyed material often fluoresces)",
+    hasSynthetic:false, visualKey:"granular",
+    hasTreatedVariant:true,
+    treatedLabel:"Treated — Bleached & Polymer-Impregnated (B-Jade)", treatedVisualKey:"resin-flash",
+    treatedOther:"Acid-etched surface-reaching fractures filled with polymer/resin; unnaturally even colour with a slight resinous flash.",
+    treatedTell:"Filled fractures show a resinous flash and the colour sits unnaturally evenly across the stone — classic B-jade.",
+    inclusionsNatural:["fractures"],
+    otherNatural:"Fine interlocking granular ('mottled') texture; polariscope shows an aggregate reaction, not a clean dark/light.",
+    diagnosticNatural:"Aggregate polariscope reaction (won't go fully dark) plus a granular, mottled texture under magnification.",
+    confusables:[] },
+
+  { id:"lapis", species:"Lapis Lazuli (rock, mainly lazurite)", variety:"Lapis Lazuli",
+    varietyOptions:["Lapis Lazuli"],
+    system:"aggregate", riRange:[1.500,1.500], sgRange:[2.50,2.90],
+    hardness:"5–6", srDrAgg:"AGG",
+    luster:"Dull to vitreous", pleochroism:"Absent (opaque aggregate)", fluorescence:"Patchy whitish/orange (LWUV, from calcite)",
+    hasSynthetic:true, visualKey:"pyrite-calcite",
+    syntheticMethods:[
+      { method:"Gilson synthetic (dyed spinel/glass composite)", inclusions:[], other:"Overly uniform blue colour with round, evenly-distributed 'pyrite' specks that are too regular.", visualKey:"regular-specks",
+        tell:"Regular, evenly-spaced specks mimicking pyrite — natural pyrite veining is irregular." }
+    ],
+    inclusionsNatural:["crystals"],
+    otherNatural:"Golden pyrite flecks and white calcite patches scattered through a blue lazurite matrix.",
+    diagnosticNatural:"Irregular pyrite flecks plus white calcite patches — a natural rock, not a single mineral.",
+    confusables:[] },
+
+  { id:"turquoise", species:"Turquoise", variety:"Turquoise",
+    varietyOptions:["Turquoise"],
+    system:"aggregate", riRange:[1.610,1.650], sgRange:[2.31,2.84],
+    hardness:"5–6", srDrAgg:"AGG",
+    luster:"Waxy to dull", pleochroism:"Absent (opaque aggregate)", fluorescence:"Inert to weak green",
+    hasSynthetic:false, visualKey:"matrix-veining",
+    hasTreatedVariant:true,
+    treatedLabel:"Treated — Stabilised (Resin-Impregnated)", treatedVisualKey:"resin-flash",
+    treatedOther:"Porous surface impregnated with colourless resin/wax to improve durability and colour.",
+    treatedTell:"Stabilisation is standard for almost all commercial turquoise — porosity plus a resin reaction is the tell.",
+    inclusionsNatural:["fractures"],
+    otherNatural:"Dark brown/black limonite or pyrite matrix veining running through the porous mass.",
+    diagnosticNatural:"Matrix veining (limonite/pyrite) within a porous, waxy-lustre aggregate.",
+    confusables:[] },
+];
+
+const STONE_BY_ID = Object.fromEntries(STONES.map(s => [s.id, s]));
+
+const CHECKLIST_COL1 = [
+  ["crystals","Crystals"], ["needles","Needles (Type)"], ["fingerprintFTR","Fingerprint FTR"],
+  ["fluidFilledFTR","Fluid Filled FTR"], ["fractures","Fractures"], ["tensionHalos","Tension Halos"], ["colorZoning","Color Zoning"]
+];
+const CHECKLIST_COL2 = [
+  ["growthZoning","Growth Zoning"], ["gasBubbles","Gas Bubbles"], ["twoPhase","2 Phase"],
+  ["threePhase","3 Phase"], ["fluxInclusion","Flux Inclusion (Wispy Veils)"], ["chevronEffect","Chevron Effect"], ["nailHead","Nail Head"]
+];
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+
+function rand(min, max) { return min + Math.random() * (max - min); }
+function jitter(range, decimals) { return parseFloat(rand(range[0], range[1]).toFixed(decimals)); }
+function shuffle(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function uid() { return Math.random().toString(36).slice(2, 10); }
+
+function buildInstance(stone) {
+  const inst = { stone };
+  if (stone.system === "isotropic") {
+    inst.riLow = jitter(stone.riRange, 3);
+    inst.riHigh = inst.riLow;
+    inst.biref = 0;
+  } else if (stone.system === "aggregate") {
+    inst.riLow = jitter(stone.riRange, 3);
+    inst.riHigh = inst.riLow;
+    inst.biref = null;
+  } else {
+    inst.riLow = jitter(stone.riLowRange, 3);
+    inst.biref = jitter(stone.birefRange, 3);
+    inst.riHigh = parseFloat((inst.riLow + inst.biref).toFixed(3));
+  }
+  inst.sg = jitter(stone.sgRange, 2);
+  return inst;
+}
+
+function polariscopeLabel(system) {
+  if (system === "isotropic") return "Isotropic (Dark)";
+  if (system === "aggregate") return "Aggregate (Light)";
+  return "Anisotropic (Dark and Light)";
+}
+function groupLabel(system) {
+  if (system === "isotropic") return "Group 1 — Single Refractive";
+  if (system === "uniaxial") return "Group 2 — Dichroic (2 colours)";
+  if (system === "biaxial") return "Group 3 — Trichroic (3 colours)";
+  return "Aggregate — N/A";
+}
+
+function distractorPool(excludeId, n, preferIds = []) {
+  const preferred = preferIds.filter(id => id !== excludeId && STONE_BY_ID[id]);
+  const rest = STONES.map(s => s.id).filter(id => id !== excludeId && !preferred.includes(id));
+  const combined = shuffle([...preferred, ...shuffle(rest)]);
+  return combined.slice(0, n);
+}
+
+/* ---------- Question generators ---------- */
+
+function genPropertyQuestion() {
+  const stone = pick(STONES);
+  const inst = buildInstance(stone);
+  const distractIds = distractorPool(stone.id, 3, stone.confusables);
+  const options = shuffle([stone.id, ...distractIds]).map(id => ({ id, label: `${STONE_BY_ID[id].species} — ${STONE_BY_ID[id].variety}` }));
+  return {
+    qid: uid(), type: "property", stone, inst,
+    prompt: "Based on these readings, identify the species/variety:",
+    options, correctId: stone.id,
+    explanation: `${stone.species} (${stone.variety}): RI ${inst.riLow.toFixed(3)}${stone.system === "isotropic" || stone.system === "aggregate" ? "" : `–${inst.riHigh.toFixed(3)}`}, SG ${inst.sg.toFixed(2)}, hardness ${stone.hardness}, ${polariscopeLabel(stone.system).toLowerCase()}. ${stone.diagnosticNatural || ""}`
+  };
+}
+
+function genInclusionQuestion() {
+  const stone = pick(STONES);
+  const useSynthetic = stone.hasSynthetic && Math.random() < 0.55;
+  const useTreated = !useSynthetic && stone.hasTreatedVariant && Math.random() < 0.5;
+  let checklist, otherText, correctLabel, explanation, visualKey;
+
+  if (useSynthetic) {
+    const variant = pick(stone.syntheticMethods);
+    checklist = variant.inclusions;
+    otherText = variant.other;
+    correctLabel = `Synthetic ${stone.species} — ${variant.method}`;
+    explanation = variant.tell;
+    visualKey = variant.visualKey;
+  } else if (useTreated) {
+    checklist = stone.inclusionsNatural;
+    otherText = stone.treatedOther;
+    correctLabel = stone.treatedLabel;
+    explanation = stone.treatedTell;
+    visualKey = stone.treatedVisualKey;
+  } else {
+    checklist = stone.inclusionsNatural;
+    otherText = stone.otherNatural;
+    correctLabel = `Natural ${stone.species} — ${stone.variety}`;
+    explanation = stone.diagnosticNatural;
+    visualKey = stone.visualKey;
+  }
+
+  const distractors = [];
+  if (stone.hasSynthetic) {
+    stone.syntheticMethods.forEach(v => {
+      const lbl = `Synthetic ${stone.species} — ${v.method}`;
+      if (lbl !== correctLabel) distractors.push(lbl);
+    });
+  }
+  if (stone.hasTreatedVariant && stone.treatedLabel !== correctLabel) distractors.push(stone.treatedLabel);
+  const natLabel = `Natural ${stone.species} — ${stone.variety}`;
+  if (natLabel !== correctLabel) distractors.push(natLabel);
+  const cross = pick(distractorPool(stone.id, 2, stone.confusables));
+  const crossStone = STONE_BY_ID[cross];
+  distractors.push(`Natural ${crossStone.species} — ${crossStone.variety}`);
+
+  const uniqueDistractors = shuffle([...new Set(distractors.filter(d => d && d !== correctLabel))]).slice(0, 3);
+  while (uniqueDistractors.length < 3) {
+    const c2 = pick(distractorPool(stone.id, 1, stone.confusables));
+    const cs2 = STONE_BY_ID[c2];
+    const lbl = `Natural ${cs2.species} — ${cs2.variety}`;
+    if (!uniqueDistractors.includes(lbl) && lbl !== correctLabel) uniqueDistractors.push(lbl);
+  }
+
+  const options = shuffle([correctLabel, ...uniqueDistractors]).map(l => ({ id: l, label: l }));
+
+  return {
+    qid: uid(), type: "inclusion", stone,
+    checklist, otherText, visualKey,
+    prompt: "What best explains this inclusion picture?",
+    options, correctId: correctLabel,
+    explanation
+  };
+}
+
+function genWorksheetQuestion() {
+  const stone = pick(STONES);
+  const inst = buildInstance(stone);
+
+  let statusVariant = { kind: "Natural", checklist: stone.inclusionsNatural, other: stone.otherNatural, explanation: stone.diagnosticNatural, visualKey: stone.visualKey };
+  const roll = Math.random();
+  if (stone.hasSynthetic && roll < 0.4) {
+    const v = pick(stone.syntheticMethods);
+    statusVariant = { kind: `Synthetic — ${v.method}`, checklist: v.inclusions, other: v.other, explanation: v.tell, visualKey: v.visualKey };
+  } else if (stone.hasTreatedVariant && roll < 0.65) {
+    statusVariant = { kind: stone.treatedLabel, checklist: stone.inclusionsNatural, other: stone.treatedOther, explanation: stone.treatedTell, visualKey: stone.treatedVisualKey };
+  }
+
+  const statusOptions = ["Natural"];
+  if (stone.hasSynthetic) stone.syntheticMethods.forEach(v => statusOptions.push(`Synthetic — ${v.method}`));
+  if (stone.hasTreatedVariant) statusOptions.push(stone.treatedLabel);
+  ["Synthetic — Flame Fusion (Verneuil)", "Synthetic — Flux", "Synthetic — Hydrothermal", "Treated — Heat Only"].forEach(s => {
+    if (statusOptions.length < 4 && !statusOptions.includes(s)) statusOptions.push(s);
+  });
+
+  const speciesDistractIds = distractorPool(stone.id, 2, stone.confusables);
+  const speciesOptions = shuffle([stone.species, ...speciesDistractIds.map(id => STONE_BY_ID[id].species)].filter((v, i, a) => a.indexOf(v) === i)).slice(0, 3);
+  if (!speciesOptions.includes(stone.species)) speciesOptions[0] = stone.species;
+
+  return {
+    qid: uid(), type: "worksheet", stone, inst, statusVariant,
+    fields: {
+      species: { correct: stone.species, options: shuffle([...new Set([stone.species, ...speciesOptions])]).slice(0, 4) },
+      variety: { correct: stone.variety, options: shuffle([...new Set(stone.varietyOptions)]) },
+      status: { correct: statusVariant.kind, options: shuffle([...new Set(statusOptions)]).slice(0, 4) }
+    }
+  };
+}
+
+function generateRound(mode, n = 10) {
+  const gens = { property: genPropertyQuestion, inclusion: genInclusionQuestion, worksheet: genWorksheetQuestion };
+  if (mode === "mixed") {
+    const kinds = ["property", "property", "inclusion", "inclusion", "worksheet"];
+    return Array.from({ length: n }, () => gens[pick(kinds)]());
+  }
+  return Array.from({ length: n }, () => gens[mode]());
+}
+
+/* ============================================================
+   VISUAL: refractometer gauge (signature element)
+   ============================================================ */
+
+function RIGauge({ low, high, system }) {
+  const min = 1.40, max = 2.00, r = 74, cx = 90, cy = 84;
+  const angleFor = v => {
+    const t = Math.max(0, Math.min(1, (v - min) / (max - min)));
+    return 180 - t * 180;
+  };
+  const pt = (deg, radius = r) => {
+    const rad = (deg * Math.PI) / 180;
+    return [cx + radius * Math.cos(rad), cy - radius * Math.sin(rad)];
+  };
+  const [lx, ly] = pt(angleFor(low));
+  const [hx, hy] = pt(angleFor(high));
+  const ticks = [1.40, 1.50, 1.60, 1.70, 1.80, 1.90, 2.00];
+
+  return (
+    <svg viewBox="0 0 180 100" className="ri-gauge" role="img" aria-label="Refractometer reading">
+      <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="#DCD5C7" strokeWidth="2" />
+      {ticks.map(t => {
+        const [x1, y1] = pt(angleFor(t), r);
+        const [x2, y2] = pt(angleFor(t), r - 7);
+        return <line key={t} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#B7AD98" strokeWidth="1.5" />;
+      })}
+      {system !== "isotropic" && system !== "aggregate" && (
+        <line x1={lx} y1={ly} x2={hx} y2={hy} stroke="#C08A34" strokeWidth="3" strokeLinecap="round" opacity="0.45" />
+      )}
+      <line x1={cx} y1={cy} x2={lx} y2={ly} stroke="#5B4B9E" strokeWidth="2.5" strokeLinecap="round" className="needle" />
+      {(system !== "isotropic" && system !== "aggregate") &&
+        <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="#C08A34" strokeWidth="2.5" strokeLinecap="round" className="needle" />}
+      <circle cx={cx} cy={cy} r="3.5" fill="#5B4B9E" />
+    </svg>
+  );
+}
+
+/* ============================================================
+   VISUAL: "Under the Loupe" schematic inclusion illustrations
+   Original stylised diagrams (not photographs) representing
+   each diagnostic feature — indigo = structure, gold = inclusion.
+   ============================================================ */
+
+const IND = "#5B4B9E", GLD = "#C08A34", MUT = "#C9C0AC";
+
+function seg(k, x1, y1, x2, y2, color, w) {
+  return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={w || 1.6} strokeLinecap="round" />;
+}
+function dot(k, cx, cy, r, color) {
+  return <circle key={k} cx={cx} cy={cy} r={r} fill={color} />;
+}
+
+const VISUAL_LIBRARY = {
+  "silk-zoning": () => {
+    const els = [];
+    for (let i = 0; i < 4; i++) { const o = i * 10; els.push(seg("z" + i, 14 + o, 118 - o, 60 + o, 14, IND, 1.2)); }
+    [[52, 58], [80, 82]].forEach(([cx, cy], gi) => {
+      [0, 60, 120].forEach((ang, ai) => {
+        const rad = (ang * Math.PI) / 180, dx = Math.cos(rad) * 9, dy = Math.sin(rad) * 9;
+        for (let j = -1; j <= 1; j++) {
+          els.push(seg(`s${gi}${ai}${j}`, cx - dx + j * 3, cy - dy + j * 2, cx + dx + j * 3, cy + dy + j * 2, GLD, 1.3));
+        }
+      });
+    });
+    return els;
+  },
+  "curved-striae": () => {
+    const els = [];
+    for (let i = 0; i < 5; i++) { const r = 20 + i * 10; els.push(<path key={"c" + i} d={`M ${70 - r} 70 A ${r} ${r} 0 0 1 ${70 + r} 70`} fill="none" stroke={IND} strokeWidth="1.3" opacity={0.8} />); }
+    [[45, 45, 4], [85, 55, 3], [60, 90, 5], [95, 90, 3.5], [40, 85, 3]].forEach(([cx, cy, r], i) => els.push(<circle key={"b" + i} cx={cx} cy={cy} r={r} fill="none" stroke={GLD} strokeWidth="1.8" />));
+    return els;
+  },
+  "flux-veil": () => {
+    const els = [<path key="v1" d="M 20 50 Q 45 30, 70 55 T 120 45" fill="none" stroke={IND} strokeWidth="1.6" />,
+      <path key="v2" d="M 25 90 Q 55 70, 85 92 T 115 80" fill="none" stroke={IND} strokeWidth="1.4" opacity={0.7} />];
+    [[50, 35], [90, 50], [60, 100], [100, 78]].forEach(([cx, cy], i) => els.push(<rect key={"p" + i} x={cx - 3} y={cy - 1.5} width={6} height={3} fill={GLD} transform={`rotate(${i * 35} ${cx} ${cy})`} />));
+    return els;
+  },
+  "jardin-threephase": () => {
+    const els = [];
+    const cracks = [[20, 30, 55, 20], [55, 20, 50, 60], [50, 60, 90, 40], [90, 40, 110, 70], [30, 80, 65, 65], [65, 65, 95, 100], [40, 110, 75, 90]];
+    cracks.forEach((c, i) => els.push(seg("j" + i, c[0], c[1], c[2], c[3], IND, 1.1)));
+    [[75, 55], [45, 90]].forEach(([cx, cy], i) => {
+      els.push(<rect key={"cap" + i} x={cx - 7} y={cy - 3} width={14} height={6} rx={3} fill="none" stroke={GLD} strokeWidth="1.4" />);
+      els.push(dot("cd" + i, cx - 2, cy, 1.3, GLD));
+      els.push(seg("cl" + i, cx + 1, cy, cx + 4, cy, GLD, 1));
+    });
+    return els;
+  },
+  "chevron": () => {
+    const els = [];
+    for (let row = 0; row < 4; row++) {
+      const y = 25 + row * 22;
+      els.push(<polyline key={"ch" + row} points={`20,${y} 45,${y + 16} 70,${y} 95,${y + 16} 120,${y}`} fill="none" stroke={IND} strokeWidth="1.6" />);
+    }
+    return els;
+  },
+  "growth-tubes": () => {
+    const els = [];
+    for (let i = 0; i < 6; i++) { const x = 22 + i * 15; els.push(seg("t" + i, x, 20, x, 110, IND, 1.3)); els.push(dot("td" + i, x, 100 + (i % 2) * 6, 1.6, GLD)); }
+    return els;
+  },
+  "trichites": () => {
+    const els = [];
+    const seeds = [[30, 30, 20], [60, 45, -15], [90, 30, 35], [45, 80, 10], [80, 90, -25], [105, 70, 15], [25, 100, -10]];
+    seeds.forEach(([cx, cy, ang], i) => {
+      const rad = (ang * Math.PI) / 180, dx = Math.cos(rad) * 10, dy = Math.sin(rad) * 10;
+      els.push(seg("tr" + i, cx - dx, cy - dy, cx + dx, cy + dy, GLD, 1));
+    });
+    return els;
+  },
+  "lily-pad": () => {
+    const els = [dot("core", 70, 70, 6, GLD)];
+    for (let a = 0; a < 360; a += 30) {
+      const rad = (a * Math.PI) / 180;
+      els.push(seg("hh" + a, 70 + Math.cos(rad) * 9, 70 + Math.sin(rad) * 9, 70 + Math.cos(rad) * 20, 70 + Math.sin(rad) * 20, IND, 1.1));
+    }
+    return els;
+  },
+  "cleavage-feather": () => {
+    const els = [];
+    for (let i = 0; i < 6; i++) { const o = i * 9; els.push(seg("cf" + i, 20 + o, 115, 55 + o, 25, IND, 1.2)); }
+    els.push(<path key="fe1" d="M 85 40 L 100 55 M 100 55 L 95 62 M 100 55 L 108 60 M 100 55 L 110 50" fill="none" stroke={GLD} strokeWidth="1.4" />);
+    return els;
+  },
+  "tiger-stripe": () => {
+    const els = [];
+    for (let i = 0; i < 6; i++) { const y = 25 + i * 12; els.push(<rect key={"tg" + i} x={20} y={y} width={100} height={i % 2 === 0 ? 6 : 3} fill={i % 2 === 0 ? IND : GLD} opacity={0.75} />); }
+    return els;
+  },
+  "breadcrumb": () => {
+    const els = [seg("seed", 20, 70, 120, 70, IND, 1.6)];
+    for (let i = 0; i < 14; i++) { const x = 25 + i * 7, y = 66 + ((i * 37) % 9); els.push(dot("bc" + i, x, y, 1.4, GLD)); }
+    return els;
+  },
+  "tension-halo": () => {
+    const els = [dot("th-core", 70, 70, 7, GLD)];
+    for (let a = 0; a < 360; a += 24) {
+      const rad = (a * Math.PI) / 180;
+      els.push(seg("th" + a, 70 + Math.cos(rad) * 11, 70 + Math.sin(rad) * 11, 70 + Math.cos(rad) * 16, 70 + Math.sin(rad) * 16, IND, 1.2));
+    }
+    return els;
+  },
+  "horsetail": () => {
+    const els = [dot("hcore", 60, 95, 5, GLD)];
+    for (let a = -70; a <= 70; a += 14) {
+      const rad = (a * Math.PI) / 180;
+      const x2 = 60 + Math.sin(rad) * 55, y2 = 95 - Math.cos(rad) * 55;
+      els.push(<path key={"hf" + a} d={`M 60 95 Q ${60 + Math.sin(rad) * 25} ${95 - Math.cos(rad) * 30}, ${x2} ${y2}`} fill="none" stroke={IND} strokeWidth="1" opacity={0.8} />);
+    }
+    return els;
+  },
+  "octahedral-comet": () => {
+    const els = [<polygon key="oct" points="70,45 90,70 70,95 50,70" fill="none" stroke={GLD} strokeWidth="1.8" />];
+    els.push(<path key="comet" d="M 90 70 Q 105 78, 118 92" fill="none" stroke={IND} strokeWidth="1.3" />);
+    return els;
+  },
+  "tabby-extinction": () => {
+    const els = [];
+    for (let i = 0; i < 6; i++) { const p = 25 + i * 15; els.push(seg("h" + i, 20, p, 120, p, IND, 1)); els.push(seg("v" + i, p, 20, p, 120, IND, 1)); }
+    return els;
+  },
+  "facet-doubling": () => {
+    const els = [<path key="pz" d="M 35 55 Q 60 30, 90 50 Q 110 65, 95 90 Q 75 105, 50 90 Q 30 78, 35 55" fill="none" stroke={IND} strokeWidth="1.3" />];
+    [[25, 40], [110, 45], [30, 100], [105, 95]].forEach(([x, y], i) => {
+      els.push(seg("d1-" + i, x, y, x + 10, y + 2, GLD, 1.4));
+      els.push(seg("d2-" + i, x, y + 3, x + 10, y + 5, GLD, 1.4));
+    });
+    return els;
+  },
+  "platy-flecks": () => {
+    const els = [];
+    const spots = [[35, 40, 20], [70, 30, -15], [95, 55, 40], [40, 85, 10], [80, 95, -30], [105, 90, 5]];
+    spots.forEach(([cx, cy, ang], i) => els.push(<rect key={"pf" + i} x={cx - 5} y={cy - 2} width={10} height={4} fill={GLD} transform={`rotate(${ang} ${cx} ${cy})`} />));
+    return els;
+  },
+  "adularescence": () => {
+    const els = [<ellipse key="glow" cx="70" cy="70" rx="34" ry="20" fill={GLD} opacity="0.22" />];
+    for (let i = 0; i < 6; i++) { const y = 35 + i * 12; els.push(<path key={"lm" + i} d={`M 25 ${y} Q 70 ${y - 8}, 115 ${y}`} fill="none" stroke={IND} strokeWidth="1" opacity={0.7} />); }
+    return els;
+  },
+  "poc-irregular": () => {
+    const els = [];
+    const blobs = [[35, 40, 14, 9, GLD], [80, 35, 10, 14, IND], [55, 75, 16, 10, GLD], [95, 85, 9, 12, IND], [25, 90, 11, 8, GLD]];
+    blobs.forEach(([cx, cy, rx, ry, c], i) => els.push(<ellipse key={"bl" + i} cx={cx} cy={cy} rx={rx} ry={ry} fill={c} opacity="0.55" transform={`rotate(${i * 25} ${cx} ${cy})`} />));
+    return els;
+  },
+  "chicken-wire": () => {
+    const els = [];
+    const s = 16;
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 6; col++) {
+        const x = 20 + col * s + (row % 2 ? s / 2 : 0), y = 20 + row * (s * 0.87);
+        if (x < 122 && y < 122) els.push(<polygon key={`hx${row}${col}`} points={hexPoints(x, y, 8)} fill="none" stroke={IND} strokeWidth="1" opacity="0.85" />);
+      }
+    }
+    return els;
+  },
+  "swirl-bubbles": () => {
+    const els = [<path key="sw" d="M 70 70 Q 90 55, 100 70 Q 108 85, 90 92 Q 68 98, 62 80 Q 58 62, 78 55" fill="none" stroke={IND} strokeWidth="1.4" />];
+    [[35, 45, 8], [95, 100, 6], [30, 95, 5]].forEach(([cx, cy, r], i) => els.push(<circle key={"bb" + i} cx={cx} cy={cy} r={r} fill="none" stroke={GLD} strokeWidth="2" />));
+    return els;
+  },
+  "granular": () => {
+    const els = [];
+    const seedsG = [[30, 30], [55, 25], [80, 35], [105, 28], [25, 60], [50, 55], [78, 62], [102, 58], [30, 92], [58, 88], [85, 95], [108, 90]];
+    seedsG.forEach(([cx, cy], i) => els.push(<polygon key={"gr" + i} points={`${cx - 9},${cy} ${cx - 3},${cy - 8} ${cx + 8},${cy - 5} ${cx + 9},${cy + 6} ${cx - 2},${cy + 9}`} fill="none" stroke={IND} strokeWidth="1" opacity="0.75" />));
+    return els;
+  },
+  "resin-flash": () => {
+    const els = [seg("rc", 25, 110, 100, 30, IND, 1.6)];
+    for (let i = -2; i <= 2; i++) els.push(seg("rf" + i, 25 + i * 3, 110 + i * 2, 100 + i * 3, 30 + i * 2, GLD, 0.9));
+    return els;
+  },
+  "pyrite-calcite": () => {
+    const els = [];
+    [[30, 35, 12, 8], [90, 90, 10, 14]].forEach(([cx, cy, rx, ry], i) => els.push(<ellipse key={"cal" + i} cx={cx} cy={cy} rx={rx} ry={ry} fill="#FFFFFF" stroke={IND} strokeWidth="1" opacity="0.9" />));
+    const flecks = [[60, 30], [95, 45], [45, 70], [75, 60], [105, 75], [35, 100], [65, 105], [90, 100]];
+    flecks.forEach(([x, y], i) => els.push(dot("py" + i, x, y, 2.1, GLD)));
+    return els;
+  },
+  "regular-specks": () => {
+    const els = [];
+    for (let row = 0; row < 5; row++) for (let col = 0; col < 5; col++) els.push(dot(`rs${row}${col}`, 30 + col * 16, 30 + row * 16, 2.2, GLD));
+    return els;
+  },
+  "matrix-veining": () => {
+    const els = [];
+    const veins = [[20, 25, 60, 55], [60, 55, 55, 100], [60, 55, 105, 40], [30, 90, 75, 75], [75, 75, 110, 105]];
+    veins.forEach((v, i) => els.push(seg("mv" + i, v[0], v[1], v[2], v[3], IND, 2.2)));
+    return els;
+  },
+};
+
+function hexPoints(cx, cy, r) {
+  return Array.from({ length: 6 }, (_, i) => {
+    const ang = (Math.PI / 180) * (60 * i - 30);
+    return `${(cx + r * Math.cos(ang)).toFixed(1)},${(cy + r * Math.sin(ang)).toFixed(1)}`;
+  }).join(" ");
+}
+
+function LoupeArt({ visualKey }) {
+  const fn = VISUAL_LIBRARY[visualKey];
+  return (
+    <div className="loupe-wrap">
+      <svg viewBox="0 0 140 140" className="loupe-svg" role="img" aria-label="Schematic inclusion illustration">
+        <defs>
+          <clipPath id="loupeClip"><circle cx="70" cy="70" r="60" /></clipPath>
+        </defs>
+        <circle cx="70" cy="70" r="61" fill="#FCFAF6" stroke="#E6E1D6" strokeWidth="2" />
+        <g clipPath="url(#loupeClip)">
+          {fn ? fn() : <text x="70" y="74" textAnchor="middle" fontSize="10" fill={MUT}>no diagram</text>}
+        </g>
+        <circle cx="70" cy="70" r="60" fill="none" stroke="#C08A34" strokeWidth="2.5" />
+      </svg>
+      <span className="loupe-caption">Under the loupe — schematic, not a photograph</span>
+    </div>
+  );
+}
+
+/* ============================================================
+   UI SUBCOMPONENTS
+   ============================================================ */
+
+function DataRow({ label, value }) {
+  return (
+    <div className="data-row">
+      <span className="data-row-label">{label}</span>
+      <span className="data-row-value">{value}</span>
+    </div>
+  );
+}
+
+function InclusionGrid({ checklist, otherText }) {
+  const has = k => checklist.includes(k);
+  return (
+    <div className="incl-grid">
+      <div className="incl-col">
+        {CHECKLIST_COL1.map(([k, l]) => (
+          <div key={k} className={`incl-item ${has(k) ? "on" : ""}`}>
+            <span className="incl-box">{has(k) ? <Check size={11} strokeWidth={3} /> : null}</span>{l}
+          </div>
+        ))}
+      </div>
+      <div className="incl-col">
+        {CHECKLIST_COL2.map(([k, l]) => (
+          <div key={k} className={`incl-item ${has(k) ? "on" : ""}`}>
+            <span className="incl-box">{has(k) ? <Check size={11} strokeWidth={3} /> : null}</span>{l}
+          </div>
+        ))}
+      </div>
+      <div className="incl-other">
+        <span className="data-row-label">Any Other</span>
+        <p>{otherText || "—"}</p>
+      </div>
+    </div>
+  );
+}
+
+function OptionButton({ label, state, onClick, disabled }) {
+  return (
+    <button className={`opt-btn ${state}`} onClick={onClick} disabled={disabled}>
+      <span className="opt-label">{label}</span>
+      {state === "correct" && <Check size={16} strokeWidth={3} />}
+      {state === "incorrect" && <X size={16} strokeWidth={3} />}
+    </button>
+  );
+}
+
+/* ============================================================
+   MAIN APP
+   ============================================================ */
+
+const MODES = [
+  { id: "property", name: "Property ID", icon: Target, desc: "RI, SG, hardness, birefringence, optical group → name the stone." },
+  { id: "inclusion", name: "Inclusion Study", icon: Microscope, desc: "Loupe illustration + microscope findings → natural, synthetic, or treated." },
+  { id: "worksheet", name: "Full Worksheet", icon: ClipboardList, desc: "Complete sheet simulation — species, variety, status." },
+  { id: "mixed", name: "Mixed Exam", icon: Flame, desc: "A shuffled 10-question set across all three." },
+];
+
+function App() {
+  const [screen, setScreen] = useState("home");
+  const [mode, setMode] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [wsAnswers, setWsAnswers] = useState({});
+  const [wsSubmitted, setWsSubmitted] = useState(false);
+  const [log, setLog] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [missedPool, setMissedPool] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const h = await window.storage.get("bench:history", false);
+        setHistory(h ? JSON.parse(h.value) : []);
+      } catch { setHistory([]); }
+      try {
+        const m = await window.storage.get("bench:missed", false);
+        setMissedPool(m ? JSON.parse(m.value) : []);
+      } catch { setMissedPool([]); }
+      setLoading(false);
+    })();
+  }, []);
+
+  async function persist(nextHistory, nextMissed) {
+    try { await window.storage.set("bench:history", JSON.stringify(nextHistory.slice(0, 25)), false); } catch {}
+    try { await window.storage.set("bench:missed", JSON.stringify(nextMissed.slice(0, 40)), false); } catch {}
+  }
+
+  function startRound(m) {
+    let qs;
+    if (m === "missed") {
+      qs = missedPool.length ? shuffle(missedPool.map(x => x.question)).slice(0, Math.min(10, missedPool.length)) : generateRound("mixed", 10);
+    } else {
+      qs = generateRound(m, 10);
+    }
+    setMode(m);
+    setQuestions(qs);
+    setIdx(0);
+    setSelected(null);
+    setWsAnswers({});
+    setWsSubmitted(false);
+    setLog([]);
+    setScreen("quiz");
+  }
+
+  function currentQuestion() { return questions[idx]; }
+
+  function missedKey(q) {
+    if (q.type === "property") return `property:${q.stone.id}`;
+    if (q.type === "inclusion") return `inclusion:${q.stone.id}:${q.correctId}`;
+    return `worksheet:${q.stone.id}:${q.statusVariant.kind}`;
+  }
+
+  function answerSimple(optId) {
+    if (selected) return;
+    const q = currentQuestion();
+    const correct = optId === q.correctId;
+    setSelected(optId);
+    setLog(l => [...l, { correct, prompt: q.type === "property" ? `${q.stone.species} — ${q.stone.variety}` : q.correctId, explanation: q.explanation, q }]);
+  }
+
+  function submitWorksheet() {
+    if (wsSubmitted) return;
+    const q = currentQuestion();
+    const correct = wsAnswers.species === q.fields.species.correct &&
+      wsAnswers.variety === q.fields.variety.correct &&
+      wsAnswers.status === q.fields.status.correct;
+    setWsSubmitted(true);
+    setLog(l => [...l, { correct, prompt: `${q.stone.species} — ${q.stone.variety} (${q.statusVariant.kind})`, explanation: q.statusVariant.explanation, q }]);
+  }
+
+  function next() {
+    if (idx + 1 >= questions.length) {
+      finishRound();
+    } else {
+      setIdx(i => i + 1);
+      setSelected(null);
+      setWsAnswers({});
+      setWsSubmitted(false);
+    }
+  }
+
+  function finishRound() {
+    const score = log.filter(l => l.correct).length;
+    const total = log.length;
+    const roundEntry = { date: new Date().toISOString(), mode, score, total };
+    let nextMissed = [...missedPool];
+    log.forEach(l => {
+      const key = missedKey(l.q);
+      if (!l.correct) {
+        if (!nextMissed.find(m => m.key === key)) nextMissed.unshift({ key, question: l.q, addedAt: new Date().toISOString() });
+      } else {
+        nextMissed = nextMissed.filter(m => m.key !== key);
+      }
+    });
+    const nextHistory = [roundEntry, ...history];
+    setHistory(nextHistory);
+    setMissedPool(nextMissed);
+    persist(nextHistory, nextMissed);
+    setScreen("summary");
+  }
+
+  const score = log.filter(l => l.correct).length;
+  const total = questions.length;
+
+  const avgPct = useMemo(() => {
+    if (!history.length) return null;
+    const s = history.reduce((a, h) => a + h.score, 0);
+    const t = history.reduce((a, h) => a + h.total, 0);
+    return t ? Math.round((s / t) * 100) : null;
+  }, [history]);
+
+  return (
+    <div className="bench">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+        .bench { min-height:100vh; background:#F7F5F0; color:#2A2A2E; font-family:'Inter',sans-serif; padding:28px 16px 60px; }
+        .bench * { box-sizing:border-box; }
+        .wrap { max-width:640px; margin:0 auto; }
+
+        .eyebrow { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:#C08A34; margin:0 0 6px; }
+        .h1 { font-family:'Fraunces',serif; font-weight:600; font-size:clamp(28px,6vw,38px); margin:0 0 4px; letter-spacing:-0.01em; color:#211F2E; }
+        .sub { color:#7A7468; font-size:14px; margin:0 0 28px; line-height:1.5; }
+
+        .header-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:8px; }
+        .icon-btn { background:#FFFFFF; border:1px solid #E6E1D6; color:#5B4B9E; border-radius:8px; padding:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:border-color .15s; }
+        .icon-btn:hover { border-color:#5B4B9E; }
+
+        .mode-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:22px; }
+        @media (max-width:480px) { .mode-grid { grid-template-columns:1fr; } }
+        .mode-card { text-align:left; background:#FFFFFF; border:1px solid #E6E1D6; border-radius:12px; padding:18px 16px; cursor:pointer; transition:border-color .15s, transform .15s, box-shadow .15s; color:#2A2A2E; box-shadow:0 1px 2px rgba(30,25,15,0.04); }
+        .mode-card:hover { border-color:#C08A34; transform:translateY(-1px); box-shadow:0 4px 14px rgba(30,25,15,0.08); }
+        .mode-card svg { color:#C08A34; margin-bottom:10px; }
+        .mode-card h3 { font-family:'Fraunces',serif; font-weight:600; font-size:17px; margin:0 0 5px; color:#211F2E; }
+        .mode-card p { font-size:12.5px; color:#8A8478; margin:0; line-height:1.5; }
+
+        .panel { background:#FFFFFF; border:1px solid #E6E1D6; border-radius:14px; padding:20px; margin-bottom:16px; box-shadow:0 1px 3px rgba(30,25,15,0.04); }
+        .panel-title { font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:#5B4B9E; margin:0 0 14px; display:flex; align-items:center; gap:7px; }
+
+        .missed-strip { display:flex; align-items:center; justify-content:space-between; background:#FBF2E0; border:1px solid #EBD9AE; border-radius:10px; padding:12px 16px; margin-bottom:22px; gap:10px; flex-wrap:wrap; }
+        .missed-strip span { font-size:13px; color:#8A5F1F; }
+        .missed-strip button { background:#C08A34; color:#FFFFFF; border:none; border-radius:7px; padding:8px 14px; font-weight:600; font-size:12.5px; cursor:pointer; flex-shrink:0; }
+
+        .progress-bar { height:3px; background:#E9E4D8; border-radius:3px; overflow:hidden; margin-bottom:20px; }
+        .progress-fill { height:100%; background:linear-gradient(90deg,#5B4B9E,#C08A34); transition:width .3s ease; }
+
+        .qmeta { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+        .qmeta .count { font-family:'IBM Plex Mono',monospace; font-size:12px; color:#8A8478; }
+        .qmeta .score { font-family:'IBM Plex Mono',monospace; font-size:12px; color:#C08A34; }
+
+        .data-grid { display:grid; grid-template-columns:1fr 1fr; gap:0; border:1px solid #E6E1D6; border-radius:10px; overflow:hidden; margin-bottom:16px; }
+        .data-row { padding:10px 14px; border-bottom:1px solid #EEEAE0; border-right:1px solid #EEEAE0; background:#FCFAF6; }
+        .data-row-label { display:block; font-family:'IBM Plex Mono',monospace; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; color:#A79C89; margin-bottom:3px; }
+        .data-row-value { font-family:'IBM Plex Mono',monospace; font-size:13.5px; color:#2A2A2E; }
+
+        .gauge-wrap { display:flex; align-items:center; gap:16px; background:#FCFAF6; border:1px solid #E6E1D6; border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+        .ri-gauge { width:150px; height:84px; flex-shrink:0; }
+        .needle { transition:all .5s cubic-bezier(.4,0,.2,1); }
+        .gauge-readout { font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:#5B4B9E; line-height:1.7; }
+        .gauge-readout b { color:#211F2E; }
+
+        .loupe-wrap { display:flex; flex-direction:column; align-items:center; gap:6px; margin-bottom:16px; }
+        .loupe-svg { width:180px; height:180px; }
+        .loupe-caption { font-family:'IBM Plex Mono',monospace; font-size:9.5px; letter-spacing:.05em; color:#A79C89; text-align:center; }
+
+        .incl-grid { display:grid; grid-template-columns:1fr 1fr; gap:2px 18px; border:1px solid #E6E1D6; border-radius:10px; padding:14px 16px; margin-bottom:16px; background:#FCFAF6; }
+        .incl-col { display:flex; flex-direction:column; gap:7px; }
+        .incl-item { display:flex; align-items:center; gap:8px; font-size:12.5px; color:#B3AA9A; }
+        .incl-item.on { color:#211F2E; font-weight:500; }
+        .incl-box { width:15px; height:15px; border:1px solid #D8D1C0; border-radius:3px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#FFFFFF; background:#FFFFFF; }
+        .incl-item.on .incl-box { background:#C08A34; border-color:#C08A34; }
+        .incl-other { grid-column:1/-1; margin-top:6px; padding-top:10px; border-top:1px dashed #E0DACB; }
+        .incl-other p { font-size:12.5px; color:#6B5B2E; margin:4px 0 0; line-height:1.5; font-style:italic; }
+
+        .prompt { font-family:'Fraunces',serif; font-size:17px; font-weight:500; margin:0 0 14px; color:#211F2E; }
+
+        .opt-list { display:flex; flex-direction:column; gap:8px; }
+        .opt-btn { display:flex; justify-content:space-between; align-items:center; text-align:left; background:#FFFFFF; border:1px solid #E6E1D6; color:#2A2A2E; border-radius:9px; padding:12px 14px; font-size:13.5px; cursor:pointer; transition:border-color .15s, background .15s; font-family:'Inter',sans-serif; }
+        .opt-btn:hover:not(:disabled) { border-color:#5B4B9E; }
+        .opt-btn:disabled { cursor:default; }
+        .opt-btn.correct { border-color:#2E8B57; background:#EAF6EF; color:#1F6E43; }
+        .opt-btn.incorrect { border-color:#C0392B; background:#FBEAE7; color:#A5301F; }
+        .opt-btn.muted { opacity:.45; }
+
+        .ws-field { margin-bottom:16px; }
+        .ws-field label { display:block; font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:#A79C89; margin-bottom:8px; }
+        .chip-row { display:flex; flex-wrap:wrap; gap:8px; }
+        .chip { background:#FFFFFF; border:1px solid #E6E1D6; color:#5B4B9E; border-radius:7px; padding:8px 12px; font-size:12.5px; cursor:pointer; font-family:'Inter',sans-serif; }
+        .chip.sel { border-color:#5B4B9E; background:#EFECFA; color:#3D3170; }
+        .chip.correct { border-color:#2E8B57; background:#EAF6EF; color:#1F6E43; }
+        .chip.incorrect { border-color:#C0392B; background:#FBEAE7; color:#A5301F; }
+        .chip:disabled { cursor:default; }
+
+        .explain-box { background:#FCFAF6; border:1px solid #E6E1D6; border-radius:10px; padding:14px 16px; margin-top:14px; font-size:13px; line-height:1.6; }
+        .explain-box .tag { font-family:'IBM Plex Mono',monospace; font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; margin-bottom:6px; display:block; }
+        .explain-box.ok .tag { color:#2E8B57; }
+        .explain-box.no .tag { color:#C0392B; }
+        .explain-box p { margin:0; color:#5B5548; }
+
+        .primary-btn { width:100%; background:#C08A34; color:#FFFFFF; border:none; border-radius:9px; padding:13px; font-weight:600; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; margin-top:16px; font-family:'Inter',sans-serif; transition:background .15s; }
+        .primary-btn:hover { background:#A9762A; }
+        .primary-btn:disabled { opacity:.4; cursor:default; }
+        .ghost-btn { width:100%; background:#FFFFFF; border:1px solid #E6E1D6; color:#5B4B9E; border-radius:9px; padding:12px; font-weight:500; font-size:13.5px; cursor:pointer; margin-top:10px; font-family:'Inter',sans-serif; }
+
+        .summary-score { text-align:center; padding:26px 0 10px; }
+        .summary-score .big { font-family:'Fraunces',serif; font-size:52px; font-weight:600; color:#C08A34; line-height:1; }
+        .summary-score .of { font-family:'IBM Plex Mono',monospace; color:#8A8478; font-size:13px; margin-top:6px; }
+
+        .review-item { display:flex; gap:10px; padding:12px 0; border-bottom:1px solid #EEEAE0; align-items:flex-start; }
+        .review-item:last-child { border-bottom:none; }
+        .review-item .rtxt { font-size:13px; }
+        .review-item .rtxt b { color:#211F2E; }
+        .review-item .rtxt span { display:block; color:#8A8478; font-size:12px; margin-top:2px; }
+
+        .hist-row { display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid #EEEAE0; font-size:13px; }
+        .hist-row:last-child { border-bottom:none; }
+        .hist-row .m { color:#5B4B9E; font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+        .hist-row .d { color:#A79C89; font-size:11.5px; }
+        .hist-row .s { font-family:'IBM Plex Mono',monospace; color:#211F2E; }
+
+        .stat-row { display:flex; gap:12px; margin-bottom:20px; }
+        .stat { flex:1; background:#FFFFFF; border:1px solid #E6E1D6; border-radius:10px; padding:14px; text-align:center; box-shadow:0 1px 2px rgba(30,25,15,0.04); }
+        .stat .n { font-family:'Fraunces',serif; font-size:26px; color:#C08A34; font-weight:600; }
+        .stat .l { font-family:'IBM Plex Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:#A79C89; margin-top:2px; }
+
+        .empty { text-align:center; padding:30px 10px; color:#A79C89; font-size:13px; }
+        .loading-wrap { display:flex; align-items:center; justify-content:center; min-height:60vh; color:#8A8478; gap:10px; font-size:13.5px; }
+        .spin { animation:spin 1s linear infinite; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+
+        @media (prefers-reduced-motion: reduce) { .needle, .progress-fill, .mode-card { transition:none !important; } }
+      `}</style>
+
+      <div className="wrap">
+        {loading ? (
+          <div className="loading-wrap"><Loader2 className="spin" size={18} /> Loading your bench…</div>
+        ) : screen === "home" ? (
+          <HomeScreen
+            avgPct={avgPct}
+            history={history}
+            missedCount={missedPool.length}
+            onStart={startRound}
+            onHistory={() => setScreen("history")}
+          />
+        ) : screen === "quiz" ? (
+          <QuizScreen
+            mode={mode} q={currentQuestion()} idx={idx} total={questions.length} score={score}
+            selected={selected} onAnswer={answerSimple}
+            wsAnswers={wsAnswers} setWsAnswers={setWsAnswers} wsSubmitted={wsSubmitted} onSubmitWs={submitWorksheet}
+            onNext={next} onExit={() => setScreen("home")}
+          />
+        ) : screen === "summary" ? (
+          <SummaryScreen score={score} total={total} log={log} mode={mode}
+            onHome={() => setScreen("home")} onRetry={() => startRound(mode)} />
+        ) : (
+          <HistoryScreen history={history} missedPool={missedPool} onBack={() => setScreen("home")} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function HomeScreen({ avgPct, history, missedCount, onStart, onHistory }) {
+  return (
+    <>
+      <div className="header-row">
+        <div>
+          <p className="eyebrow">Coloured Gemstone ID Trainer — IGI</p>
+          <h1 className="h1">The Bench</h1>
+        </div>
+        <button className="icon-btn" onClick={onHistory} aria-label="View history"><HistoryIcon size={18} /></button>
+      </div>
+      <p className="sub">Practice the same call you make on the worksheet — luster, RI, SG, hardness, polariscope, dichroscope group and inclusions — then check your identification, natural/synthetic/treated call, and reasoning against the answer.</p>
+
+      {history.length > 0 && (
+        <div className="stat-row">
+          <div className="stat"><div className="n">{avgPct}%</div><div className="l">Overall Accuracy</div></div>
+          <div className="stat"><div className="n">{history.length}</div><div className="l">Rounds Logged</div></div>
+          <div className="stat"><div className="n">{missedCount}</div><div className="l">In Missed Pool</div></div>
+        </div>
+      )}
+
+      {missedCount > 0 && (
+        <div className="missed-strip">
+          <span>{missedCount} item{missedCount === 1 ? "" : "s"} you've missed before, ready to drill.</span>
+          <button onClick={() => onStart("missed")}>Drill missed</button>
+        </div>
+      )}
+
+      <div className="mode-grid">
+        {MODES.map(m => {
+          const Icon = m.icon;
+          return (
+            <button key={m.id} className="mode-card" onClick={() => onStart(m.id)}>
+              <Icon size={20} strokeWidth={1.8} />
+              <h3>{m.name}</h3>
+              <p>{m.desc}</p>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function QuizScreen({ mode, q, idx, total, score, selected, onAnswer, wsAnswers, setWsAnswers, wsSubmitted, onSubmitWs, onNext, onExit }) {
+  if (!q) return null;
+  const answered = q.type === "worksheet" ? wsSubmitted : !!selected;
+
+  return (
+    <>
+      <div className="header-row">
+        <button className="icon-btn" onClick={onExit} aria-label="Back"><ArrowLeft size={18} /></button>
+        <div style={{ textAlign: "right" }}>
+          <p className="eyebrow" style={{ marginBottom: 2 }}>{MODES.find(m => m.id === mode)?.name || "Missed Pool Drill"}</p>
+        </div>
+      </div>
+
+      <div className="progress-bar"><div className="progress-fill" style={{ width: `${(idx / total) * 100}%` }} /></div>
+      <div className="qmeta">
+        <span className="count">Question {idx + 1} of {total}</span>
+        <span className="score">Score {score}/{idx}</span>
+      </div>
+
+      {q.type === "property" && <PropertyQuestion q={q} selected={selected} onAnswer={onAnswer} />}
+      {q.type === "inclusion" && <InclusionQuestion q={q} selected={selected} onAnswer={onAnswer} />}
+      {q.type === "worksheet" && <WorksheetQuestion q={q} wsAnswers={wsAnswers} setWsAnswers={setWsAnswers} wsSubmitted={wsSubmitted} onSubmitWs={onSubmitWs} />}
+
+      {answered && (
+        <button className="primary-btn" onClick={onNext}>
+          {idx + 1 >= total ? "See results" : "Next question"} <ChevronRight size={16} />
+        </button>
+      )}
+    </>
+  );
+}
+
+function PropertyQuestion({ q, selected, onAnswer }) {
+  const { stone, inst } = q;
+  const isSR = stone.system === "isotropic" || stone.system === "aggregate";
+  return (
+    <div className="panel">
+      <p className="panel-title"><Gem size={13} /> Instrument Readings</p>
+      <div className="data-grid">
+        <DataRow label="Luster" value={stone.luster} />
+        <DataRow label="Fluorescence" value={stone.fluorescence} />
+        <DataRow label="Hardness (Mohs)" value={stone.hardness} />
+        <DataRow label="SR / DR / AGG" value={stone.srDrAgg} />
+        <DataRow label="Polariscope" value={polariscopeLabel(stone.system)} />
+        <DataRow label="Dichroscope Group" value={groupLabel(stone.system)} />
+      </div>
+      <div className="gauge-wrap">
+        <RIGauge low={inst.riLow} high={inst.riHigh} system={stone.system} />
+        <div className="gauge-readout">
+          {isSR ? <div>RI (spot): <b>{inst.riLow.toFixed(3)}</b></div> : (
+            <>
+              <div>Lower RI: <b>{inst.riLow.toFixed(3)}</b></div>
+              <div>Higher RI: <b>{inst.riHigh.toFixed(3)}</b></div>
+              <div>Birefringence: <b>{inst.biref.toFixed(3)}</b></div>
+            </>
+          )}
+          <div>SG: <b>{inst.sg.toFixed(2)}</b></div>
+        </div>
+      </div>
+      <p className="prompt">{q.prompt}</p>
+      <div className="opt-list">
+        {q.options.map(o => {
+          let state = "idle";
+          if (selected) {
+            if (o.id === q.correctId) state = "correct";
+            else if (o.id === selected) state = "incorrect";
+            else state = "muted";
+          }
+          return <OptionButton key={o.id} label={o.label} state={state} disabled={!!selected} onClick={() => onAnswer(o.id)} />;
+        })}
+      </div>
+      {selected && (
+        <div className={`explain-box ${selected === q.correctId ? "ok" : "no"}`}>
+          <span className="tag">{selected === q.correctId ? "Correct" : "Not quite"}</span>
+          <p>{q.explanation}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InclusionQuestion({ q, selected, onAnswer }) {
+  return (
+    <div className="panel">
+      <p className="panel-title"><Microscope size={13} /> Microscope (Inclusion)</p>
+      <LoupeArt visualKey={q.visualKey} />
+      <InclusionGrid checklist={q.checklist} otherText={q.otherText} />
+      <p className="prompt">{q.prompt}</p>
+      <div className="opt-list">
+        {q.options.map(o => {
+          let state = "idle";
+          if (selected) {
+            if (o.id === q.correctId) state = "correct";
+            else if (o.id === selected) state = "incorrect";
+            else state = "muted";
+          }
+          return <OptionButton key={o.id} label={o.label} state={state} disabled={!!selected} onClick={() => onAnswer(o.id)} />;
+        })}
+      </div>
+      {selected && (
+        <div className={`explain-box ${selected === q.correctId ? "ok" : "no"}`}>
+          <span className="tag">{selected === q.correctId ? "Correct" : "Not quite"}</span>
+          <p>{q.explanation}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WorksheetQuestion({ q, wsAnswers, setWsAnswers, wsSubmitted, onSubmitWs }) {
+  const { stone, inst, statusVariant, fields } = q;
+  const isSR = stone.system === "isotropic" || stone.system === "aggregate";
+  const allChosen = wsAnswers.species && wsAnswers.variety && wsAnswers.status;
+
+  function chipState(fieldKey, opt) {
+    if (!wsSubmitted) return wsAnswers[fieldKey] === opt ? "sel" : "";
+    if (opt === fields[fieldKey].correct) return "correct";
+    if (wsAnswers[fieldKey] === opt) return "incorrect";
+    return "";
+  }
+
+  return (
+    <div className="panel">
+      <p className="panel-title"><ClipboardList size={13} /> Colored Gemstone Grading Worksheet</p>
+      <div className="data-grid">
+        <DataRow label="Luster" value={stone.luster} />
+        <DataRow label="Fluorescence" value={stone.fluorescence} />
+        <DataRow label="Hardness (Mohs)" value={stone.hardness} />
+        <DataRow label="SR / DR / AGG" value={stone.srDrAgg} />
+        <DataRow label="Polariscope" value={polariscopeLabel(stone.system)} />
+        <DataRow label="Dichroscope Group" value={groupLabel(stone.system)} />
+      </div>
+      <div className="gauge-wrap">
+        <RIGauge low={inst.riLow} high={inst.riHigh} system={stone.system} />
+        <div className="gauge-readout">
+          {isSR ? <div>RI (spot): <b>{inst.riLow.toFixed(3)}</b></div> : (
+            <>
+              <div>Lower RI: <b>{inst.riLow.toFixed(3)}</b></div>
+              <div>Higher RI: <b>{inst.riHigh.toFixed(3)}</b></div>
+              <div>Birefringence: <b>{inst.biref.toFixed(3)}</b></div>
+            </>
+          )}
+          <div>SG: <b>{inst.sg.toFixed(2)}</b></div>
+        </div>
+      </div>
+      <LoupeArt visualKey={statusVariant.visualKey} />
+      <InclusionGrid checklist={statusVariant.checklist} otherText={statusVariant.other} />
+
+      <div className="ws-field">
+        <label>Group / Species</label>
+        <div className="chip-row">
+          {fields.species.options.map(opt => (
+            <button key={opt} className={`chip ${chipState("species", opt)}`} disabled={wsSubmitted}
+              onClick={() => setWsAnswers(a => ({ ...a, species: opt }))}>{opt}</button>
+          ))}
+        </div>
+      </div>
+      <div className="ws-field">
+        <label>Variety</label>
+        <div className="chip-row">
+          {fields.variety.options.map(opt => (
+            <button key={opt} className={`chip ${chipState("variety", opt)}`} disabled={wsSubmitted}
+              onClick={() => setWsAnswers(a => ({ ...a, variety: opt }))}>{opt}</button>
+          ))}
+        </div>
+      </div>
+      <div className="ws-field">
+        <label>Natural / Synthetic / Treated</label>
+        <div className="chip-row">
+          {fields.status.options.map(opt => (
+            <button key={opt} className={`chip ${chipState("status", opt)}`} disabled={wsSubmitted}
+              onClick={() => setWsAnswers(a => ({ ...a, status: opt }))}>{opt}</button>
+          ))}
+        </div>
+      </div>
+
+      {!wsSubmitted && (
+        <button className="primary-btn" disabled={!allChosen} onClick={onSubmitWs}>Submit identification</button>
+      )}
+
+      {wsSubmitted && (
+        <div className={`explain-box ${wsAnswers.species === fields.species.correct && wsAnswers.variety === fields.variety.correct && wsAnswers.status === fields.status.correct ? "ok" : "no"}`}>
+          <span className="tag">Answer key</span>
+          <p><b>{fields.species.correct}</b> — {fields.variety.correct} — {fields.status.correct}<br />{statusVariant.explanation}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SummaryScreen({ score, total, log, mode, onHome, onRetry }) {
+  const pct = total ? Math.round((score / total) * 100) : 0;
+  const missed = log.filter(l => !l.correct);
+  return (
+    <>
+      <div className="header-row">
+        <button className="icon-btn" onClick={onHome} aria-label="Home"><ArrowLeft size={18} /></button>
+        <p className="eyebrow" style={{ marginTop: 6 }}>Round Complete</p>
+      </div>
+      <div className="panel">
+        <div className="summary-score">
+          <div className="big">{score}/{total}</div>
+          <div className="of">{pct}% · {MODES.find(m => m.id === mode)?.name || "Missed Pool Drill"}</div>
+        </div>
+      </div>
+
+      {missed.length > 0 ? (
+        <div className="panel">
+          <p className="panel-title"><BookOpen size={13} /> What to review</p>
+          {missed.map((m, i) => (
+            <div className="review-item" key={i}>
+              <X size={15} color="#C0392B" style={{ marginTop: 2, flexShrink: 0 }} />
+              <div className="rtxt">
+                <b>{m.prompt}</b>
+                <span>{m.explanation}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="panel"><div className="empty"><Award size={22} style={{ marginBottom: 8, color: "#C08A34" }} /><br />Clean round — nothing missed.</div></div>
+      )}
+
+      <button className="primary-btn" onClick={onRetry}><RotateCcw size={15} /> Run another round</button>
+      <button className="ghost-btn" onClick={onHome}>Back to modes</button>
+    </>
+  );
+}
+
+function HistoryScreen({ history, missedPool, onBack }) {
+  return (
+    <>
+      <div className="header-row">
+        <button className="icon-btn" onClick={onBack} aria-label="Back"><ArrowLeft size={18} /></button>
+        <p className="eyebrow" style={{ marginTop: 6 }}>Study Log</p>
+      </div>
+
+      <div className="panel">
+        <p className="panel-title"><HistoryIcon size={13} /> Recent Rounds</p>
+        {history.length === 0 ? (
+          <div className="empty">No rounds yet — run one from the home screen.</div>
+        ) : history.map((h, i) => (
+          <div className="hist-row" key={i}>
+            <div>
+              <div className="m">{MODES.find(m => m.id === h.mode)?.name || h.mode}</div>
+              <div className="d">{new Date(h.date).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
+            </div>
+            <div className="s">{h.score}/{h.total}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel">
+        <p className="panel-title"><Microscope size={13} /> Missed Pool ({missedPool.length})</p>
+        {missedPool.length === 0 ? (
+          <div className="empty">Nothing sitting in the missed pool right now.</div>
+        ) : missedPool.slice(0, 15).map((m, i) => (
+          <div className="review-item" key={i}>
+            <span className="incl-box" style={{ background: "#EDE9DC", borderColor: "#EDE9DC", flexShrink: 0 }} />
+            <div className="rtxt">
+              <b>{STONE_BY_ID[m.question.stone.id]?.species} — {STONE_BY_ID[m.question.stone.id]?.variety}</b>
+              <span>{m.question.type === "property" ? "Property ID" : m.question.type === "inclusion" ? "Inclusion Study" : "Full Worksheet"}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+
+const rootEl = document.getElementById("root");
+ReactDOM.createRoot(rootEl).render(<App />);
+
+</script>
+</body>
+</html>
