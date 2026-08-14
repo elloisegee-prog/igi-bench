@@ -72,7 +72,7 @@ const STONES = [
   { id:"ruby", species:"Corundum", variety:"Ruby",
     varietyOptions:["Ruby","Sapphire"],
     system:"uniaxial", riLowRange:[1.760,1.764], birefRange:[0.008,0.010], sgRange:[3.97,4.02],
-    hardness:"9", srDrAgg:"DR",
+    hardness:"9", srDrAgg:"DR", colour:"Red",
     luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Red, weak–strong (LWUV)",
     hasSynthetic:true, visualKey:"silk-zoning",
     syntheticMethods:[
@@ -89,7 +89,7 @@ const STONES = [
   { id:"sapphire", species:"Corundum", variety:"Sapphire",
     varietyOptions:["Ruby","Sapphire"],
     system:"uniaxial", riLowRange:[1.760,1.764], birefRange:[0.008,0.010], sgRange:[3.98,4.02],
-    hardness:"9", srDrAgg:"DR",
+    hardness:"9", srDrAgg:"DR", colour:"Blue",
     luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Inert to weak (LWUV)",
     hasSynthetic:true, visualKey:"silk-zoning",
     syntheticMethods:[
@@ -106,7 +106,7 @@ const STONES = [
   { id:"emerald", species:"Beryl", variety:"Emerald",
     varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
     system:"uniaxial", riLowRange:[1.577,1.580], birefRange:[0.005,0.009], sgRange:[2.70,2.78],
-    hardness:"7.5–8", srDrAgg:"DR",
+    hardness:"7.5–8", srDrAgg:"DR", colour:"Green",
     luster:"Vitreous", pleochroism:"Weak–Moderate — Dichroic", fluorescence:"Inert (Cr-rich stones may show weak red)",
     hasSynthetic:true, visualKey:"jardin-threephase",
     syntheticMethods:[
@@ -123,7 +123,7 @@ const STONES = [
   { id:"aquamarine", species:"Beryl", variety:"Aquamarine",
     varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
     system:"uniaxial", riLowRange:[1.577,1.581], birefRange:[0.005,0.006], sgRange:[2.70,2.72],
-    hardness:"7.5–8", srDrAgg:"DR",
+    hardness:"7.5–8", srDrAgg:"DR", colour:"Blue",
     luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"growth-tubes",
     inclusionsNatural:["needles","fluidFilledFTR"],
@@ -134,7 +134,7 @@ const STONES = [
   { id:"heliodor", species:"Beryl", variety:"Heliodor (Golden Beryl)",
     varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
     system:"uniaxial", riLowRange:[1.577,1.580], birefRange:[0.005,0.009], sgRange:[2.71,2.73],
-    hardness:"7.5–8", srDrAgg:"DR",
+    hardness:"7.5–8", srDrAgg:"DR", colour:"Yellow (Golden)",
     luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"growth-tubes",
     inclusionsNatural:["crystals","needles","fractures"],
@@ -145,7 +145,7 @@ const STONES = [
   { id:"morganite", species:"Beryl", variety:"Morganite",
     varietyOptions:["Emerald","Aquamarine","Morganite","Heliodor (Golden Beryl)"],
     system:"uniaxial", riLowRange:[1.577,1.583], birefRange:[0.005,0.009], sgRange:[2.71,2.90],
-    hardness:"7.5–8", srDrAgg:"DR",
+    hardness:"7.5–8", srDrAgg:"DR", colour:"Pink",
     luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert to weak violet",
     hasSynthetic:false, visualKey:"growth-tubes",
     inclusionsNatural:["needles","fluidFilledFTR"],
@@ -156,7 +156,7 @@ const STONES = [
   { id:"rubellite", species:"Tourmaline", variety:"Rubellite (Pink/Red Tourmaline)",
     varietyOptions:["Rubellite (Pink/Red)","Verdelite (Green)","Indicolite (Blue)","Paraiba"],
     system:"uniaxial", riLowRange:[1.624,1.630], birefRange:[0.018,0.022], sgRange:[3.01,3.10],
-    hardness:"7–7.5", srDrAgg:"DR",
+    hardness:"7–7.5", srDrAgg:"DR", colour:"Pink/Red",
     luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"trichites",
     inclusionsNatural:["needles","fractures"],
@@ -167,7 +167,7 @@ const STONES = [
   { id:"greenTourmaline", species:"Tourmaline", variety:"Verdelite (Green Tourmaline)",
     varietyOptions:["Rubellite (Pink/Red)","Verdelite (Green)","Indicolite (Blue)","Paraiba"],
     system:"uniaxial", riLowRange:[1.624,1.630], birefRange:[0.018,0.022], sgRange:[3.01,3.10],
-    hardness:"7–7.5", srDrAgg:"DR",
+    hardness:"7–7.5", srDrAgg:"DR", colour:"Green",
     luster:"Vitreous", pleochroism:"Strong — Dichroic", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"trichites",
     inclusionsNatural:["needles","fractures"],
@@ -178,7 +178,7 @@ const STONES = [
   { id:"peridot", species:"Olivine", variety:"Peridot",
     varietyOptions:["Peridot"],
     system:"biaxial", riLowRange:[1.654,1.660], birefRange:[0.033,0.038], sgRange:[3.32,3.40],
-    hardness:"6.5–7", srDrAgg:"DR",
+    hardness:"6.5–7", srDrAgg:"DR", colour:"Yellowish Green",
     luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"lily-pad",
     inclusionsNatural:["crystals","growthZoning"],
@@ -189,7 +189,7 @@ const STONES = [
   { id:"imperialTopaz", species:"Topaz", variety:"Imperial Topaz",
     varietyOptions:["Imperial Topaz","Blue Topaz","White (Colourless) Topaz"],
     system:"biaxial", riLowRange:[1.629,1.635], birefRange:[0.008,0.010], sgRange:[3.49,3.57],
-    hardness:"8", srDrAgg:"DR",
+    hardness:"8", srDrAgg:"DR", colour:"Orange",
     luster:"Vitreous", pleochroism:"Moderate — Dichroic", fluorescence:"Inert to weak yellow",
     hasSynthetic:false, visualKey:"cleavage-feather",
     inclusionsNatural:["fluidFilledFTR","fractures"],
@@ -200,7 +200,7 @@ const STONES = [
   { id:"citrine", species:"Quartz", variety:"Citrine",
     varietyOptions:["Citrine","Amethyst","Rose Quartz","Smoky Quartz"],
     system:"uniaxial", riLowRange:[1.544,1.548], birefRange:[0.008,0.009], sgRange:[2.65,2.66],
-    hardness:"7", srDrAgg:"DR (chalcedony/agate varieties read AGG)",
+    hardness:"7", srDrAgg:"DR (chalcedony/agate varieties read AGG)", colour:"Yellow",
     luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
     hasSynthetic:true, visualKey:"tiger-stripe",
     syntheticMethods:[
@@ -215,7 +215,7 @@ const STONES = [
   { id:"amethyst", species:"Quartz", variety:"Amethyst",
     varietyOptions:["Citrine","Amethyst","Rose Quartz","Smoky Quartz"],
     system:"uniaxial", riLowRange:[1.544,1.548], birefRange:[0.008,0.009], sgRange:[2.65,2.66],
-    hardness:"7", srDrAgg:"DR (chalcedony/agate varieties read AGG)",
+    hardness:"7", srDrAgg:"DR (chalcedony/agate varieties read AGG)", colour:"Purple",
     luster:"Vitreous", pleochroism:"Weak — Dichroic", fluorescence:"Inert",
     hasSynthetic:true, visualKey:"tiger-stripe",
     syntheticMethods:[
@@ -230,7 +230,7 @@ const STONES = [
   { id:"almandine", species:"Garnet", variety:"Almandine",
     varietyOptions:["Almandine","Pyrope","Spessartine","Demantoid (Andradite)","Grossular"],
     system:"isotropic", riRange:[1.780,1.810], sgRange:[3.95,4.20],
-    hardness:"7–7.5", srDrAgg:"SR",
+    hardness:"7–7.5", srDrAgg:"SR", colour:"Red (brownish red)",
     luster:"Vitreous", pleochroism:"Absent (isotropic)", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"tension-halo",
     inclusionsNatural:["crystals","tensionHalos","needles"],
@@ -241,7 +241,7 @@ const STONES = [
   { id:"demantoid", species:"Garnet", variety:"Demantoid (Andradite)",
     varietyOptions:["Almandine","Pyrope","Spessartine","Demantoid (Andradite)","Grossular"],
     system:"isotropic", riRange:[1.875,1.895], sgRange:[3.80,3.85],
-    hardness:"6.5–7", srDrAgg:"SR",
+    hardness:"6.5–7", srDrAgg:"SR", colour:"Green (vivid)",
     luster:"Vitreous to sub-adamantine", pleochroism:"Absent (isotropic)", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"horsetail",
     inclusionsNatural:["needles","crystals"],
@@ -252,7 +252,7 @@ const STONES = [
   { id:"redSpinel", species:"Spinel", variety:"Red Spinel",
     varietyOptions:["Red Spinel","Blue Spinel","Pink/Mauve Spinel"],
     system:"isotropic", riRange:[1.712,1.717], sgRange:[3.58,3.61],
-    hardness:"8", srDrAgg:"SR",
+    hardness:"8", srDrAgg:"SR", colour:"Red",
     luster:"Vitreous", pleochroism:"Absent (isotropic)", fluorescence:"Red, weak–moderate (LWUV)",
     hasSynthetic:true, visualKey:"octahedral-comet",
     syntheticMethods:[
@@ -267,7 +267,7 @@ const STONES = [
   { id:"blueSpinel", species:"Spinel", variety:"Blue Spinel",
     varietyOptions:["Red Spinel","Blue Spinel","Pink/Mauve Spinel"],
     system:"isotropic", riRange:[1.712,1.717], sgRange:[3.58,3.61],
-    hardness:"8", srDrAgg:"SR",
+    hardness:"8", srDrAgg:"SR", colour:"Blue",
     luster:"Vitreous", pleochroism:"Absent (isotropic)", fluorescence:"Inert to weak red",
     hasSynthetic:true, visualKey:"octahedral-comet",
     syntheticMethods:[
@@ -282,7 +282,7 @@ const STONES = [
   { id:"zircon", species:"Zircon", variety:"Blue Zircon",
     varietyOptions:["Blue Zircon","Golden/Yellow Zircon","Colourless (White) Zircon"],
     system:"uniaxial", riLowRange:[1.925,1.940], birefRange:[0.036,0.059], sgRange:[3.90,4.73],
-    hardness:"6–7.5", srDrAgg:"DR",
+    hardness:"6–7.5", srDrAgg:"DR", colour:"Blue",
     luster:"Vitreous to sub-adamantine", pleochroism:"Weak–Moderate — Dichroic", fluorescence:"Variable, often inert",
     hasSynthetic:false, visualKey:"facet-doubling",
     inclusionsNatural:["colorZoning"],
@@ -293,7 +293,7 @@ const STONES = [
   { id:"tanzanite", species:"Zoisite", variety:"Tanzanite",
     varietyOptions:["Tanzanite"],
     system:"biaxial", riLowRange:[1.691,1.694], birefRange:[0.008,0.013], sgRange:[3.30,3.38],
-    hardness:"6–7", srDrAgg:"DR",
+    hardness:"6–7", srDrAgg:"DR", colour:"Blue/Violet",
     luster:"Vitreous", pleochroism:"Strong — Trichroic (blue / violet / burgundy)", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"platy-flecks",
     inclusionsNatural:["growthZoning","needles"],
@@ -304,7 +304,7 @@ const STONES = [
   { id:"iolite", species:"Cordierite", variety:"Iolite",
     varietyOptions:["Iolite"],
     system:"biaxial", riLowRange:[1.542,1.546], birefRange:[0.008,0.012], sgRange:[2.57,2.66],
-    hardness:"7–7.5", srDrAgg:"DR",
+    hardness:"7–7.5", srDrAgg:"DR", colour:"Violet/Blue",
     luster:"Vitreous", pleochroism:"Strong — Trichroic (blue / pale yellow / colourless)", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"platy-flecks",
     inclusionsNatural:["crystals"],
@@ -315,7 +315,7 @@ const STONES = [
   { id:"alexandrite", species:"Chrysoberyl", variety:"Alexandrite",
     varietyOptions:["Alexandrite","Chrysoberyl Cat's Eye","Yellow-Green Chrysoberyl"],
     system:"biaxial", riLowRange:[1.746,1.749], birefRange:[0.008,0.010], sgRange:[3.68,3.78],
-    hardness:"8.5", srDrAgg:"DR",
+    hardness:"8.5", srDrAgg:"DR", colour:"Green (daylight) / Red (incandescent)",
     luster:"Vitreous", pleochroism:"Strong — Trichroic + colour change", fluorescence:"Inert to weak red",
     hasSynthetic:true, visualKey:"silk-zoning",
     syntheticMethods:[
@@ -330,7 +330,7 @@ const STONES = [
   { id:"kunzite", species:"Spodumene", variety:"Kunzite",
     varietyOptions:["Kunzite (Pink)","Hiddenite (Green)"],
     system:"biaxial", riLowRange:[1.660,1.666], birefRange:[0.014,0.016], sgRange:[3.15,3.22],
-    hardness:"6.5–7", srDrAgg:"DR",
+    hardness:"6.5–7", srDrAgg:"DR", colour:"Pink",
     luster:"Vitreous", pleochroism:"Strong — Dichroic (pink/colourless)", fluorescence:"Weak pink–orange (LWUV)",
     hasSynthetic:false, visualKey:"cleavage-feather",
     inclusionsNatural:["fractures","fluidFilledFTR"],
@@ -341,7 +341,7 @@ const STONES = [
   { id:"moonstone", species:"Feldspar (Orthoclase)", variety:"Moonstone",
     varietyOptions:["Moonstone"],
     system:"biaxial", riLowRange:[1.518,1.522], birefRange:[0.005,0.008], sgRange:[2.56,2.61],
-    hardness:"6–6.5", srDrAgg:"DR",
+    hardness:"6–6.5", srDrAgg:"DR", colour:"Colourless/White (blue sheen)",
     luster:"Vitreous, sub-adamantine sheen", pleochroism:"Absent to weak", fluorescence:"Inert",
     phenomenon:"Adularescence",
     hasSynthetic:false, visualKey:"adularescence",
@@ -353,7 +353,7 @@ const STONES = [
   { id:"opal", species:"Opal (amorphous silica)", variety:"White Opal",
     varietyOptions:["White Opal","Colourless Opal","Black Opal","Fire Opal","Jelly Opal","Pink Opal"],
     system:"isotropic", riRange:[1.400,1.470], sgRange:[1.98,2.23],
-    hardness:"5.5–6.5", srDrAgg:"SR",
+    hardness:"5.5–6.5", srDrAgg:"SR", colour:"White",
     luster:"Vitreous to resinous", pleochroism:"Absent (amorphous)", fluorescence:"Variable, often greenish (LWUV)",
     phenomenon:"Opalescence (play-of-colour, POC)",
     hasSynthetic:true, visualKey:"poc-irregular",
@@ -369,7 +369,7 @@ const STONES = [
   { id:"glass", species:"Natural Glass", variety:"Obsidian",
     varietyOptions:["Obsidian","Moldavite"],
     system:"isotropic", riRange:[1.480,1.510], sgRange:[2.30,2.50],
-    hardness:"5–5.5", srDrAgg:"SR",
+    hardness:"5–5.5", srDrAgg:"SR", colour:"Black",
     luster:"Vitreous", pleochroism:"Absent (amorphous)", fluorescence:"Inert",
     hasSynthetic:false, visualKey:"swirl-bubbles",
     inclusionsNatural:["gasBubbles"],
@@ -380,7 +380,7 @@ const STONES = [
   { id:"jadeite", species:"Jadeite", variety:"Jadeite Jade",
     varietyOptions:["Jadeite Jade"],
     system:"aggregate", riRange:[1.652,1.667], sgRange:[3.30,3.38],
-    hardness:"6.5–7", srDrAgg:"AGG",
+    hardness:"6.5–7", srDrAgg:"AGG", colour:"Green",
     luster:"Vitreous to greasy", pleochroism:"Absent (polycrystalline aggregate)", fluorescence:"Inert (dyed material often fluoresces)",
     hasSynthetic:false, visualKey:"granular",
     hasTreatedVariant:true,
@@ -395,7 +395,7 @@ const STONES = [
   { id:"lapis", species:"Lapis Lazuli (rock, mainly lazurite)", variety:"Lapis Lazuli",
     varietyOptions:["Lapis Lazuli"],
     system:"aggregate", riRange:[1.500,1.500], sgRange:[2.50,2.90],
-    hardness:"5–6", srDrAgg:"AGG",
+    hardness:"5–6", srDrAgg:"AGG", colour:"Blue",
     luster:"Dull to vitreous", pleochroism:"Absent (opaque aggregate)", fluorescence:"Patchy whitish/orange (LWUV, from calcite)",
     hasSynthetic:true, visualKey:"pyrite-calcite",
     syntheticMethods:[
@@ -410,7 +410,7 @@ const STONES = [
   { id:"turquoise", species:"Turquoise", variety:"Turquoise",
     varietyOptions:["Turquoise"],
     system:"aggregate", riRange:[1.610,1.650], sgRange:[2.31,2.84],
-    hardness:"5–6", srDrAgg:"AGG",
+    hardness:"5–6", srDrAgg:"AGG", colour:"Blue/Green",
     luster:"Waxy to dull", pleochroism:"Absent (opaque aggregate)", fluorescence:"Inert to weak green",
     hasSynthetic:false, visualKey:"matrix-veining",
     hasTreatedVariant:true,
@@ -493,7 +493,7 @@ function genPropertyQuestion() {
     qid: uid(), type: "property", stone, inst,
     prompt: "Based on these readings, identify the species/variety:",
     options, correctId: stone.id,
-    explanation: `${stone.species} (${stone.variety}): RI ${inst.riLow.toFixed(3)}${stone.system === "isotropic" || stone.system === "aggregate" ? "" : `–${inst.riHigh.toFixed(3)}`}, SG ${inst.sg.toFixed(2)}, hardness ${stone.hardness}, ${polariscopeLabel(stone.system).toLowerCase()}. ${stone.diagnosticNatural || ""}`
+    explanation: `${stone.colour} ${stone.species} (${stone.variety}): RI ${inst.riLow.toFixed(3)}${stone.system === "isotropic" || stone.system === "aggregate" ? "" : `–${inst.riHigh.toFixed(3)}`}, SG ${inst.sg.toFixed(2)}, hardness ${stone.hardness}, ${polariscopeLabel(stone.system).toLowerCase()}. ${stone.diagnosticNatural || ""}`
   };
 }
 
@@ -1270,6 +1270,7 @@ function PropertyQuestion({ q, selected, onAnswer }) {
       <p className="panel-title"><Gem size={13} /> Instrument Readings</p>
       <div className="data-grid">
         <DataRow label="Luster" value={stone.luster} />
+        <DataRow label="Color (Day Light)" value={stone.colour} />
         <DataRow label="Fluorescence" value={stone.fluorescence} />
         <DataRow label="Hardness (Mohs)" value={stone.hardness} />
         <DataRow label="SR / DR / AGG" value={stone.srDrAgg} />
@@ -1356,6 +1357,7 @@ function WorksheetQuestion({ q, wsAnswers, setWsAnswers, wsSubmitted, onSubmitWs
       <p className="panel-title"><ClipboardList size={13} /> Colored Gemstone Grading Worksheet</p>
       <div className="data-grid">
         <DataRow label="Luster" value={stone.luster} />
+        <DataRow label="Color (Day Light)" value={stone.colour} />
         <DataRow label="Fluorescence" value={stone.fluorescence} />
         <DataRow label="Hardness (Mohs)" value={stone.hardness} />
         <DataRow label="SR / DR / AGG" value={stone.srDrAgg} />
